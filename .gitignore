@@ -1,0 +1,15 @@
+/esp-idf-v*/
+/esp-idf-v*.zip
+/micropython/
+/tools/
+/projects/yuanyuan/build-yuanyuan-final/
+/projects/yuanyuan/build-yuanyuan-windows/
+/projects/yuanyuan/tests/
+/flash_package/
+/archives/
+/.flash_package.*/
+/.vscode-ctags
+__pycache__/
+*.py[cod]
+logs
+.vscode

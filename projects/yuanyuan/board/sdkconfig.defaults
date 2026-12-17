@@ -1,0 +1,9 @@
+# Preliminary board configuration; not validated on hardware.
+CONFIG_ESPTOOLPY_OCT_FLASH=y
+CONFIG_ESPTOOLPY_FLASHMODE_OPI=y
+CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+
+# Require PSRAM initialization to succeed instead of silently continuing without it.
+CONFIG_SPIRAM_IGNORE_NOTFOUND=n

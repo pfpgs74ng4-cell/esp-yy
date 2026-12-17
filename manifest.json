@@ -1,0 +1,22 @@
+{
+  "esp_idf": {
+    "url": "https://github.com/espressif/esp-idf.git",
+    "version": "v5.5.2",
+    "commit": "30aaf64524299d3bde422ca9a2848090d1bc5d0f"
+  },
+  "micropython": {
+    "url": "https://github.com/micropython/micropython.git",
+    "version": "v1.29.0",
+    "commit": "0fd6c573ea815774668bbb16b8e197c8822368b2",
+    "submodules": [
+      "lib/micropython-lib",
+      "lib/berkeley-db-1.xx"
+    ]
+  },
+  "windows_mpy_cross": {
+    "name": "mpy-cross",
+    "version": "1.29.0.post2",
+    "url": "https://files.pythonhosted.org/packages/e8/44/e9c2000e8cc59dcfbfc143745865faf990051d4209dd84f6eed833383ed7/mpy_cross-1.29.0.post2-py2.py3-none-win_amd64.whl",
+    "sha256": "3d598813b017d9c33b21e2bf523b78e4886fbf751748ca34d77aec2a2629fdc6"
+  }
+}

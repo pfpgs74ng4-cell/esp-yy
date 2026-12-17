@@ -1,0 +1,72 @@
+diff --git a/py/mkrules.cmake b/py/mkrules.cmake
+index 0903f81d8..c255e8d90 100644
+--- a/py/mkrules.cmake
++++ b/py/mkrules.cmake
+@@ -122,6 +122,9 @@ add_custom_target(
+ # If any of the dependencies in this rule change then the C-preprocessor step must be run.
+ # It only needs to be passed the list of MICROPY_SOURCE_QSTR files that have changed since
+ # it was last run, but it looks like it's not possible to specify that with cmake.
++if(CMAKE_HOST_WIN32 AND EXISTS "${MICROPY_BOARD_DIR}/windows_qstr.cmake")
++    include("${MICROPY_BOARD_DIR}/windows_qstr.cmake")
++else()
+ add_custom_command(
+     OUTPUT ${MICROPY_QSTRDEFS_LAST}
+     COMMAND ${Python3_EXECUTABLE} ${MICROPY_PY_DIR}/makeqstrdefs.py pp ${CMAKE_C_COMPILER} -E output ${MICROPY_GENHDR_DIR}/qstr.i.last cflags ${MICROPY_CPP_FLAGS} -DNO_QSTR cxxflags ${MICROPY_CPP_FLAGS} -DNO_QSTR sources ${MICROPY_SOURCE_QSTR}
+@@ -131,10 +134,12 @@ add_custom_command(
+     COMMAND_EXPAND_LISTS
+ )
+ 
++endif()
++
+ add_custom_command(
+     OUTPUT ${MICROPY_QSTRDEFS_SPLIT}
+     COMMAND ${Python3_EXECUTABLE} ${MICROPY_PY_DIR}/makeqstrdefs.py split qstr ${MICROPY_GENHDR_DIR}/qstr.i.last ${MICROPY_GENHDR_DIR}/qstr _
+-    COMMAND touch ${MICROPY_QSTRDEFS_SPLIT}
++    COMMAND ${CMAKE_COMMAND} -E touch ${MICROPY_QSTRDEFS_SPLIT}
+     DEPENDS ${MICROPY_QSTRDEFS_LAST}
+     VERBATIM
+     COMMAND_EXPAND_LISTS
+@@ -149,6 +154,7 @@ add_custom_command(
+     COMMAND_EXPAND_LISTS
+ )
+ 
++if(NOT YUANYUAN_WINDOWS_QSTR)
+ add_custom_command(
+     OUTPUT ${MICROPY_QSTRDEFS_PREPROCESSED}
+     COMMAND cat ${MICROPY_QSTRDEFS_PY} ${MICROPY_QSTRDEFS_PORT} ${MICROPY_QSTRDEFS_COLLECTED} | sed "s/^Q(.*)/\"&\"/" | ${CMAKE_C_COMPILER} -E ${MICROPY_CPP_FLAGS} - | sed "s/^\\\"\\(Q(.*)\\)\\\"/\\1/" > ${MICROPY_QSTRDEFS_PREPROCESSED}
+@@ -159,6 +165,8 @@ add_custom_command(
+     COMMAND_EXPAND_LISTS
+ )
+ 
++endif()
++
+ add_custom_command(
+     OUTPUT ${MICROPY_QSTRDEFS_GENERATED}
+     COMMAND ${Python3_EXECUTABLE} ${MICROPY_PY_DIR}/makeqstrdata.py ${MICROPY_QSTRDEFS_PREPROCESSED} > ${MICROPY_QSTRDEFS_GENERATED}
+@@ -172,7 +180,7 @@ add_custom_command(
+ add_custom_command(
+     OUTPUT ${MICROPY_MODULEDEFS_SPLIT}
+     COMMAND ${Python3_EXECUTABLE} ${MICROPY_PY_DIR}/makeqstrdefs.py split module ${MICROPY_GENHDR_DIR}/qstr.i.last ${MICROPY_GENHDR_DIR}/module _
+-    COMMAND touch ${MICROPY_MODULEDEFS_SPLIT}
++    COMMAND ${CMAKE_COMMAND} -E touch ${MICROPY_MODULEDEFS_SPLIT}
+     DEPENDS ${MICROPY_QSTRDEFS_LAST}
+     VERBATIM
+     COMMAND_EXPAND_LISTS
+@@ -198,7 +206,7 @@ add_custom_command(
+ add_custom_command(
+     OUTPUT ${MICROPY_ROOT_POINTERS_SPLIT}
+     COMMAND ${Python3_EXECUTABLE} ${MICROPY_PY_DIR}/makeqstrdefs.py split root_pointer ${MICROPY_GENHDR_DIR}/qstr.i.last ${MICROPY_GENHDR_DIR}/root_pointer _
+-    COMMAND touch ${MICROPY_ROOT_POINTERS_SPLIT}
++    COMMAND ${CMAKE_COMMAND} -E touch ${MICROPY_ROOT_POINTERS_SPLIT}
+     DEPENDS ${MICROPY_QSTRDEFS_LAST}
+     VERBATIM
+     COMMAND_EXPAND_LISTS
+@@ -224,7 +232,7 @@ add_custom_command(
+ add_custom_command(
+     OUTPUT ${MICROPY_COMPRESSED_SPLIT}
+     COMMAND ${Python3_EXECUTABLE} ${MICROPY_PY_DIR}/makeqstrdefs.py split compress ${MICROPY_QSTRDEFS_LAST} ${MICROPY_GENHDR_DIR}/compress _
+-    COMMAND touch ${MICROPY_COMPRESSED_SPLIT}
++    COMMAND ${CMAKE_COMMAND} -E touch ${MICROPY_COMPRESSED_SPLIT}
+     DEPENDS ${MICROPY_QSTRDEFS_LAST}
+     VERBATIM
+     COMMAND_EXPAND_LISTS
