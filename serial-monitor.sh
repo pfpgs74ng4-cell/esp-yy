@@ -8,7 +8,7 @@ fi
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 esp_dir="${script_dir}"
-if [[ "$(basename -- "${script_dir}")" == "flash_package" && -f "${script_dir}/../env.sh" ]]; then
+if [[ -f "${script_dir}/flash_args" && -f "${script_dir}/../env.sh" ]]; then
     esp_dir="$(cd -- "${script_dir}/.." && pwd -P)"
 fi
 if ! command -v minicom >/dev/null 2>&1; then

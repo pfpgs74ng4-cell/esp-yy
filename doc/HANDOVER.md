@@ -3,7 +3,7 @@
 **Updated:** 2026-12-18  
 **Phase:** 1 — Core Software Platform  
 **Validation:** Initial Windows and Linux build, flash, and target boot  
-**Unverified:** Reliability qualification and peripheral integration
+**Unverified:** OTA rollback and power loss, reliability qualification, and peripheral integration
 
 ## Purpose
 
@@ -78,6 +78,35 @@ The firmware was built from the working tree; no exact project commit was
 recorded. Local build, flash, and boot logs are under `logs/` and are Git-ignored.
 These are initial functional tests, not reliability or memory qualification.
 
+### OTA Status
+
+On 2026-12-18, the Linux OTA package and new partition table were flashed on
+the debug target. Before migration, all 32 MiB were backed up and verified
+against the device; the original LittleFS files were copied into a new VFS
+image and verified before writing. The full backup is private on the debug
+server at `~/yuanyuan-ota-test-20261218-0qhBkS/flash-backup.bin`; it may
+contain credentials and must be protected.
+
+The earlier URL-based firmware booted, the file service started, and the console reported
+`MicroPython: ready`. Its original Wi-Fi configuration timed out; after the
+user provided a new network, DHCP assigned `192.168.1.102`. The debug server
+could not reach that subnet, and NTP synchronization timed out.
+
+The browser-upload firmware was subsequently flashed on 2026-12-18; flash
+hashes verified and the target booted with Wi-Fi `192.168.1.102`, file service
+listening and `MicroPython: ready`. Before reflashing, a fresh full-flash
+backup was verified and stored privately at
+`~/yuanyuan-upload-test-20261218-jrnloW/flash-backup-current.bin` on the debug
+server. It contains device data and must be protected.
+
+The user uploaded the supplied OTA BIN on 2026-12-18. The device selected
+`ota_1` (B), confirmed it as `VALID`, and restarted with Wi-Fi and runtime
+services ready. Both OTA records passed CRC checks; the B-slot image matched
+the supplied BIN using esptool verification. This was an A-to-B update using
+the same firmware, not a test of a different version. B-to-A updates, rollback,
+bad images, interruption and power loss remain unverified on hardware. The
+normal variant also builds; local OTA Web host tests passed.
+
 ### Pending or Not Implemented
 
 - Flash/PSRAM qualification
@@ -86,7 +115,7 @@ These are initial functional tests, not reliability or memory qualification.
 - Sensors
 - Mobile remote control
 - Safe boot and local recovery
-- Firmware OTA or A/B partitions
+- Hardware validation of B-to-A OTA, failures and rollback
 - Authenticated or encrypted remote file management
 - Long-duration and memory-exhaustion testing
 - Power-loss file-system testing
@@ -107,6 +136,7 @@ micropython/              Upstream MicroPython checkout
 esp-idf-v5.5.2/           Upstream ESP-IDF checkout
 tools/                    Local SDK/toolchain cache
 flash_package/            Generated Linux flash package
+flash_package_ota/        Generated Linux OTA flash package
 ```
 
 Generated SDK/toolchain/build directories and firmware packages are excluded from Git.
@@ -154,6 +184,51 @@ flash.bat COM3
 
 Windows and Linux use separate build caches and toolchains.
 
+### OTA Migration and Validation
+
+The default layout remains unchanged. `./build.sh ota` builds an independent
+variant and package. Its 32 MiB flash layout is:
+
+| Partition | Offset | Size |
+|---|---:|---:|
+| nvs | `0x009000` | `0x006000` |
+| phy_init | `0x00f000` | `0x001000` |
+| otadata | `0x010000` | `0x002000` |
+| ota_0 | `0x020000` | `0x300000` |
+| ota_1 | `0x320000` | `0x300000` |
+| vfs | `0x620000` | `0x19e0000` |
+
+`vfs` is labeled as a data/FAT partition for discovery but is formatted as
+LittleFS by MicroPython. The old LittleFS started at `0x200000`; neither
+partition migration nor the flash script migrates or restores its files.
+
+1. Back up the entire existing LittleFS, including `/yuanyuan_wifi.json`,
+   `/boot.py`, `/main.py`, applications and resources. Verify the backup.
+2. With explicit authorization to destroy the old layout, erase the **new**
+   VFS region so MicroPython can create a fresh filesystem. This also destroys
+   old filesystem contents:
+   `python3 -m esptool --chip esp32s3 --port <port> --after no_reset erase_region 0x620000 0x19e0000`.
+   The machine needs Python 3 and esptool.
+3. Copy the complete `flash_package_ota/` if flashing elsewhere, then run
+   `./flash.sh <port> --confirm-ota-migration` inside it. The confirmation flag
+   is mandatory for this package; it does not back up or erase the VFS.
+4. Restore the files and Wi-Fi configuration as appropriate. Confirm boot and
+   network operation before attempting an OTA update.
+
+For updates, open `http://<device-ip>:8080/ota`, choose
+`projects/yuanyuan/build-yuanyuan-ota/micropython.bin`, and optionally enter its
+SHA-256. The browser uploads directly to the device; no separate firmware
+server is needed. On success the device reboots and in-memory status resets.
+Use only this OTA variant for both slots, not the normal factory image. Only
+the app image is updated, not the bootloader or partition table. The same OTA
+BIN can be installed into either slot; it must target this board and layout.
+
+If the Git-ignored local tests are present, run
+`python3 -m unittest discover -s tests -p test_ota_web.py -v`.
+Before any target testing, obtain permission and verify the backup. Test
+successful A/B updates, bad hashes/images, interrupted uploads,
+first-update rollback, and interrupted power separately.
+
 ## Architecture for AI Changes
 
 - ESP-IDF owns UART0 and the native system console.
@@ -177,6 +252,8 @@ See [RUNTIME_DESIGN.md](RUNTIME_DESIGN.md).
 - Python applications have unrestricted shared-resource access.
 - Use HTTP and the console only on isolated development networks.
 - Preserve user data before flashing or formatting LittleFS.
+- The OTA page has no authentication; HTTP uploads are not encrypted.
+  SHA-256 is optional integrity checking, not signature verification.
 - Flash scripts do not explicitly erase the entire Flash device.
 - Blocking or failing `/boot.py` can prevent platform services from starting.
 
@@ -203,7 +280,7 @@ See [RUNTIME_DESIGN.md](RUNTIME_DESIGN.md).
 - No local recovery interface
 - No protected configuration partition
 - No verified recovery from interrupted updates
-- No OTA/A/B mechanism
+- OTA/A/B recovery is implemented but not validated on hardware.
 
 ## Validation Guidance
 
@@ -240,7 +317,7 @@ Before claiming success:
 - Soft-reset validation
 - Power-loss file-system testing
 - Authenticated remote file management
-- OTA/A/B partitions
+- OTA/A/B target validation and power-interruption testing
 
 ## Engineering Rules
 

@@ -60,6 +60,8 @@ ESP-IDF Console task         HTTP file service thread
 8. The command service waits for native console requests.
 
 A blocking or failing `/boot.py` can prevent runtime services from starting.
+In the OTA variant, Wi-Fi connection also starts asynchronous NTP synchronization
+using `pool.ntp.org` when the clock is unset.
 
 ## ESP Console
 
@@ -191,13 +193,45 @@ wifi status
 
 Credentials are stored in plaintext. Reboot after a successful configuration change.
 
+## Firmware OTA
+
+The optional Linux OTA variant uses separate `ota_0` and `ota_1` application
+slots and ESP-IDF bootloader rollback. The browser page `/ota` sends a BIN to
+`POST /ota/upload` as `application/octet-stream`, with a positive
+`Content-Length` no greater than the inactive slot and an optional
+`X-OTA-SHA256` header. `GET /ota/status` reports `state`, `error`, `bytes`,
+and `total`.
+
+The HTTP service streams the request through native `esp_ota_begin/write/end`
+to the inactive slot, aborting on interruption. It checks the optional SHA-256
+and validates the ESP image before selecting it for boot. The single-client
+HTTP service cannot answer status requests during an upload; the browser shows
+its own send progress and waits for verification. Progress and errors are held
+in RAM. NTP synchronization is independent of uploads and its failure does not
+block them.
+
+The bootloader marks the new image pending verification. If the new firmware
+reaches this variant's board startup, its 90-second native watchdog reboots
+when runtime services have not confirmed it; the bootloader can then roll back.
+Firmware without this watchdog, or stuck earlier in startup, may not reboot
+automatically. Confirmation occurs after the application manager is
+initialized and the file service is listening, without requiring Wi-Fi or
+waiting for `/main.py`. It does not validate application behavior or file data.
+On the initial flash, the bootloader records the first bootable slot as valid.
+
+The layout change requires backup and a fresh filesystem; see
+[OTA migration](HANDOVER.md#ota-migration-and-validation). One A-to-B upload
+of the same image was verified on hardware. B-to-A, rollback and power
+interruption remain unverified.
+
 ## Security Boundary
 
 The current platform is for trusted development networks only:
 
 - No HTTP authentication
 - No remote authorization
-- No TLS
+- No TLS on the device's HTTP server or firmware uploads
+- No signed firmware verification; an optional SHA-256 is not authentication
 - Plaintext Wi-Fi credentials
 - Full Python access to the shared runtime
 - Full HTTP access to user files
@@ -206,7 +240,7 @@ The current platform is for trusted development networks only:
 
 - Native and MicroPython ownership of LittleFS/VFS
 - Safe boot and protected recovery
-- Firmware OTA and A/B partitions
+- Hardware validation of B-to-A OTA, rollback, and power interruptions
 - Enforced memory and hardware isolation
 - Conventional MicroPython REPL ownership
 - Soft-reset application resource cleanup

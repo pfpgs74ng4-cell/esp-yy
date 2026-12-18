@@ -10,6 +10,53 @@ _HEADER_LIMIT = 4096
 _CHUNK_SIZE = 1024
 _temp_index = 0
 
+_OTA_PAGE = b"""<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Yuanyuan OTA</title>
+<style>
+body{font-family:sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
+label,input,progress{display:block;width:100%;box-sizing:border-box}
+input{margin:.4rem 0 1rem}button{padding:.5rem 1rem}progress{margin:1rem 0}
+</style></head>
+<body><h1>Firmware update</h1>
+<p>Warning: this service is unauthenticated and unencrypted. Use only on a trusted isolated network.</p>
+<form id="ota">
+<label>Firmware BIN <input name="firmware" type="file" accept=".bin" required></label>
+<label>SHA-256 (optional) <input name="sha256" maxlength="64" pattern="[0-9a-fA-F]{64}"></label>
+<button type="submit">Upload and update</button></form>
+<progress id="progress" max="100" value="0"></progress>
+<p id="status" role="status">Ready</p>
+<script>
+const status = document.getElementById('status');
+const progress = document.getElementById('progress');
+document.getElementById('ota').addEventListener('submit', e => {
+  e.preventDefault();
+  const form = e.target;
+  const button = form.querySelector('button');
+  const request = new XMLHttpRequest();
+  button.disabled = true;
+  progress.value = 0;
+  status.textContent = 'Uploading...';
+  request.open('POST', '/ota/upload');
+  request.setRequestHeader('Content-Type', 'application/octet-stream');
+  if (form.elements.sha256.value) request.setRequestHeader('X-OTA-SHA256', form.elements.sha256.value);
+  request.upload.onprogress = event => {
+    if (event.lengthComputable) progress.value = event.loaded * 100 / event.total;
+  };
+  request.upload.onload = () => { status.textContent = 'File sent; waiting for device verification...'; };
+  request.onload = () => {
+    let result;
+    try { result = JSON.parse(request.responseText); }
+    catch (err) { status.textContent = 'Invalid response from device'; return; }
+    status.textContent = request.status === 200 ? 'Update verified; device is restarting.' :
+      'Update failed: ' + (result.error || request.status);
+  };
+  request.onerror = () => { status.textContent = 'Upload failed: device unavailable'; };
+  request.onloadend = () => { button.disabled = false; };
+  request.send(form.elements.firmware.files[0]);
+});
+</script></body></html>"""
+
 
 class _HttpError(Exception):
     def __init__(self, status, message):
@@ -217,8 +264,75 @@ def _delete(client, path):
     _json(client, "200 OK", {"ok": True, "path": path})
 
 
-def _handle(client, file_lock):
+def _ota_upload(client, headers, initial, ota):
+    content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "application/octet-stream":
+        raise _HttpError("415 Unsupported Media Type", "application/octet-stream required")
+    length = headers.get("content-length")
+    if length is None:
+        raise _HttpError("411 Length Required", "content-length required")
+    if not length or any(c not in "0123456789" for c in length):
+        raise _HttpError("400 Bad Request", "invalid content-length")
+    length = int(length)
+    if length <= 0 or length > 0x7fffffff:
+        raise _HttpError("400 Bad Request", "invalid firmware size")
+    expect = headers.get("expect", "").lower()
+    if expect and expect != "100-continue":
+        raise _HttpError("417 Expectation Failed", "unsupported expectation")
+    try:
+        accepted = ota.begin(length, headers.get("x-ota-sha256", ""))
+    except ValueError as exc:
+        raise _HttpError("400 Bad Request", str(exc))
+    except OSError as exc:
+        _, error, _, _ = ota.status()
+        raise _HttpError("500 Internal Server Error", error or str(exc))
+    if not accepted:
+        raise _HttpError("409 Conflict", "OTA already in progress")
+    complete = False
+    try:
+        if expect:
+            client.sendall(b"HTTP/1.1 100 Continue\r\n\r\n")
+        remaining = length
+        chunk = initial[:remaining]
+        while remaining:
+            if not chunk:
+                try:
+                    chunk = client.recv(min(_CHUNK_SIZE, remaining))
+                except OSError:
+                    raise _HttpError("400 Bad Request", "firmware upload interrupted or timed out")
+                if not chunk:
+                    raise _HttpError("400 Bad Request", "incomplete firmware upload")
+            ota.write(chunk)
+            remaining -= len(chunk)
+            chunk = b""
+        ota.finish()
+        complete = True
+    except ValueError as exc:
+        raise _HttpError("400 Bad Request", str(exc))
+    except OSError as exc:
+        _, error, _, _ = ota.status()
+        raise _HttpError("500 Internal Server Error", error or str(exc))
+    finally:
+        if not complete:
+            ota.abort()
+    _json(client, "200 OK", {"ok": True, "state": "rebooting"})
+
+
+def _handle(client, file_lock, ota=None):
     method, target, headers, initial = _request(client)
+    if ota is not None and target == "/ota" and method == "GET":
+        _header(client, "200 OK", len(_OTA_PAGE), "text/html; charset=utf-8")
+        client.sendall(_OTA_PAGE)
+        return
+    if ota is not None and target == "/ota/status" and method == "GET":
+        state, error, written, total = ota.status()
+        _json(client, "200 OK", {
+            "state": state, "error": error, "bytes": written, "total": total,
+        })
+        return
+    if ota is not None and target == "/ota/upload" and method == "POST":
+        _ota_upload(client, headers, initial, ota)
+        return
     endpoint, path = _target(target)
     if (method, endpoint) not in (
         ("GET", "/files"), ("GET", "/file"), ("PUT", "/file"), ("DELETE", "/file")
@@ -239,12 +353,12 @@ def _handle(client, file_lock):
         file_lock.release()
 
 
-def _serve_client(sock, file_lock):
+def _serve_client(sock, file_lock, ota=None):
     client = _Connection(sock)
     try:
         sock.settimeout(10)
         try:
-            _handle(client, file_lock)
+            _handle(client, file_lock, ota)
         except _HttpError as exc:
             if not client.response_started:
                 _json(client, exc.status, {"error": exc.message})
@@ -270,24 +384,24 @@ def _serve_client(sock, file_lock):
         sock.close()
 
 
-def _serve(listener, file_lock):
+def _serve(listener, file_lock, ota):
     while True:
         try:
             client, _ = listener.accept()
         except OSError as exc:
             print("File server accept failed:", exc)
             break
-        _serve_client(client, file_lock)
+        _serve_client(client, file_lock, ota)
     listener.close()
 
 
-def start(file_lock):
+def start(file_lock, ota=None):
     listener = socket.socket()
     try:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(("0.0.0.0", _PORT))
         listener.listen(1)
-        _thread.start_new_thread(_serve, (listener, file_lock))
+        _thread.start_new_thread(_serve, (listener, file_lock, ota))
     except Exception:
         listener.close()
         raise

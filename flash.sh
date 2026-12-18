@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-if [[ $# -ne 1 ]]; then
-    echo "Usage: $0 /dev/ttyACM0  (or /dev/ttyUSB0)" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# -eq 2 && "$2" != "--confirm-ota-migration" ) ]]; then
+    echo "Usage: $0 /dev/ttyACM0 [--confirm-ota-migration]" >&2
     exit 2
 fi
 if [[ -f "${script_dir}/env.sh" ]]; then
     esp_dir="${script_dir}"
     package_dir="${esp_dir}/flash_package"
-elif [[ "$(basename -- "${script_dir}")" == "flash_package" ]]; then
+elif [[ -f "${script_dir}/flash_args" ]]; then
     esp_dir="$(cd -- "${script_dir}/.." && pwd -P)"
     package_dir="${script_dir}"
 else
@@ -22,6 +22,10 @@ fi
 export YUANYUAN_LOGGING_SCRIPT=""
 if [[ ! -f "${package_dir}/linux-build.complete" || ! -f "${package_dir}/flash_args" ]]; then
     echo "ERROR: No successful Linux build package found. Run ./build.sh first." >&2
+    exit 1
+fi
+if [[ -f "${package_dir}/ota-migration-required" && "${2:-}" != "--confirm-ota-migration" ]]; then
+    echo "ERROR: OTA partition migration can overwrite device data. Back up first and use --confirm-ota-migration." >&2
     exit 1
 fi
 if [[ -f "${esp_dir}/env.sh" ]]; then

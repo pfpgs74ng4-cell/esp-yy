@@ -6,14 +6,28 @@ def _service():
     import _yuanyuan
     import _app_manager
 
+    try:
+        import _yuanyuan_ota
+    except ImportError:
+        _yuanyuan_ota = None
+
     file_lock = _thread.allocate_lock()
     _app_manager._init(file_lock)
+    file_server_ready = False
     try:
         import _file_server
-        _file_server.start(file_lock)
+        _file_server.start(file_lock, _yuanyuan_ota)
+        file_server_ready = True
     except Exception as exc:
         print("File server failed to start:")
         sys.print_exception(exc)
+
+    if _yuanyuan_ota is not None and file_server_ready:
+        try:
+            _yuanyuan_ota.confirm()
+        except OSError as exc:
+            print("OTA startup confirmation failed:")
+            sys.print_exception(exc)
 
     try:
         os.stat("/main.py")

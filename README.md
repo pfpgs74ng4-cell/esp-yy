@@ -10,6 +10,7 @@ Yuanyuan is a lightweight, programmable embedded platform based on ESP32-S3, ESP
 - Multi-application management
 - Wi-Fi with DHCP and static IP configuration
 - HTTP-based remote file management
+- Optional A/B firmware OTA by browser upload
 - Windows graphical file manager
 - Cross-platform development and build environment
 - Version-controlled SDK and toolchain configuration
@@ -84,6 +85,26 @@ Windows:
 build.bat clean
 build.bat
 ```
+
+### Firmware OTA (Linux build)
+
+`./build.sh ota` creates a separate `flash_package_ota/` with two 3 MiB app
+slots. This changes the partition layout and **destroys access to the existing
+LittleFS data**; back up and verify all files before migration. Follow the
+[migration instructions](doc/HANDOVER.md#ota-migration-and-validation) before
+flashing. The ordinary build and flash package retain their existing layout.
+
+After migration, open `http://<device-ip>:8080/ota` and select the OTA build's
+`micropython.bin`, optionally providing its SHA-256 checksum. The device writes
+the upload directly to the inactive slot, verifies the image, and
+reboots; an unconfirmed boot can roll back. Only firmware built for this OTA
+layout is suitable. OTA updates the application image, not the bootloader,
+partition table, or entire flash contents.
+
+The OTA page has no authentication or encryption; an optional checksum is not a
+signature. Use only a trusted, isolated network. One A-to-B upload of the same
+firmware was tested on the target; rollback and power-loss recovery remain
+unverified.
 
 ## System Architecture
 
@@ -222,6 +243,7 @@ SDKs, toolchains, build caches, and generated firmware packages are excluded fro
 | Multi-Application Management | Verified |
 | Wi-Fi DHCP / Static IP | Verified |
 | HTTP File Service | Verified |
+| A/B Firmware OTA | A-to-B upload initially validated; rollback unverified |
 | Windows Setup, Build and Flash | Preliminary validation completed |
 | Windows File Manager | Preliminary validation completed |
 | LCD Display | Planned |
@@ -238,10 +260,11 @@ SDKs, toolchains, build caches, and generated firmware packages are excluded fro
 
 This project is currently intended for development and experimentation.
 
-The HTTP file service does not provide authentication or encryption. Use it only on trusted networks. Wi-Fi credentials are stored in plaintext.
+The HTTP file service and OTA page do not provide authentication or encryption. Use them only on trusted, isolated networks. Wi-Fi credentials are stored in plaintext.
 
 Back up important device data before flashing or modifying the file system.
 
 ---
 
 **Yuanyuan — Build, Learn, Explore.**
+
