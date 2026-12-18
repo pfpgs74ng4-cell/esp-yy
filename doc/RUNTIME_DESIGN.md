@@ -176,6 +176,18 @@ The HTTP service processes one client at a time. A shared lock coordinates HTTP 
 
 Uploads use temporary files and replacement rather than direct truncation. If the lock is unavailable, HTTP requests return `503`.
 
+`GET /` and `/index.html` redirect to `/web/index.html` when the device's
+LittleFS contains that file; otherwise they serve the built-in home page.
+`GET /web/...` serves files under the device's `/web/`, including HTML, CSS
+and JavaScript, with appropriate content types. These reads use the same file
+lock. Create directories on the device before uploading: the file API cannot
+create them.
+
+The built-in home and OTA pages are maintained under `board/frozen/web/`.
+CMake embeds their bytes in a generated frozen Python module in the build
+directory, so OTA updates include them without depending on LittleFS. HTML
+changes trigger CMake reconfiguration on the next build.
+
 Current limitations:
 
 - No directory creation or deletion

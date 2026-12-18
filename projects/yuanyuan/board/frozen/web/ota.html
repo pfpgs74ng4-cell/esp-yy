@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Yuanyuan OTA</title>
+<style>
+body{font-family:sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
+label,input,progress{display:block;width:100%;box-sizing:border-box}
+input{margin:.4rem 0 1rem}button{padding:.5rem 1rem}progress{margin:1rem 0}
+</style></head>
+<body><h1>Firmware update</h1>
+<p>Warning: this service is unauthenticated and unencrypted. Use only on a trusted isolated network.</p>
+<form id="ota">
+<label>Firmware BIN <input name="firmware" type="file" accept=".bin" required></label>
+<label>SHA-256 (optional) <input name="sha256" maxlength="64" pattern="[0-9a-fA-F]{64}"></label>
+<button type="submit">Upload and update</button></form>
+<progress id="progress" max="100" value="0"></progress>
+<p id="status" role="status">Ready</p>
+<script>
+const status = document.getElementById('status');
+const progress = document.getElementById('progress');
+document.getElementById('ota').addEventListener('submit', e => {
+  e.preventDefault();
+  const form = e.target;
+  const button = form.querySelector('button');
+  const request = new XMLHttpRequest();
+  button.disabled = true;
+  progress.value = 0;
+  status.textContent = 'Uploading...';
+  request.open('POST', '/ota/upload');
+  request.setRequestHeader('Content-Type', 'application/octet-stream');
+  if (form.elements.sha256.value) request.setRequestHeader('X-OTA-SHA256', form.elements.sha256.value);
+  request.upload.onprogress = event => {
+    if (event.lengthComputable) progress.value = event.loaded * 100 / event.total;
+  };
+  request.upload.onload = () => { status.textContent = 'File sent; waiting for device verification...'; };
+  request.onload = () => {
+    let result;
+    try { result = JSON.parse(request.responseText); }
+    catch (err) { status.textContent = 'Invalid response from device'; return; }
+    status.textContent = request.status === 200 ? 'Update verified; device is restarting.' :
+      'Update failed: ' + (result.error || request.status);
+  };
+  request.onerror = () => { status.textContent = 'Upload failed: device unavailable'; };
+  request.onloadend = () => { button.disabled = false; };
+  request.send(form.elements.firmware.files[0]);
+});
+</script></body></html>
+

@@ -3,60 +3,14 @@ import errno
 import json
 import os
 import socket
+import _web_pages
 
 
 _PORT = 8080
 _HEADER_LIMIT = 4096
 _CHUNK_SIZE = 1024
+_WEB_ROOT = "/web"
 _temp_index = 0
-
-_OTA_PAGE = b"""<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Yuanyuan OTA</title>
-<style>
-body{font-family:sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
-label,input,progress{display:block;width:100%;box-sizing:border-box}
-input{margin:.4rem 0 1rem}button{padding:.5rem 1rem}progress{margin:1rem 0}
-</style></head>
-<body><h1>Firmware update</h1>
-<p>Warning: this service is unauthenticated and unencrypted. Use only on a trusted isolated network.</p>
-<form id="ota">
-<label>Firmware BIN <input name="firmware" type="file" accept=".bin" required></label>
-<label>SHA-256 (optional) <input name="sha256" maxlength="64" pattern="[0-9a-fA-F]{64}"></label>
-<button type="submit">Upload and update</button></form>
-<progress id="progress" max="100" value="0"></progress>
-<p id="status" role="status">Ready</p>
-<script>
-const status = document.getElementById('status');
-const progress = document.getElementById('progress');
-document.getElementById('ota').addEventListener('submit', e => {
-  e.preventDefault();
-  const form = e.target;
-  const button = form.querySelector('button');
-  const request = new XMLHttpRequest();
-  button.disabled = true;
-  progress.value = 0;
-  status.textContent = 'Uploading...';
-  request.open('POST', '/ota/upload');
-  request.setRequestHeader('Content-Type', 'application/octet-stream');
-  if (form.elements.sha256.value) request.setRequestHeader('X-OTA-SHA256', form.elements.sha256.value);
-  request.upload.onprogress = event => {
-    if (event.lengthComputable) progress.value = event.loaded * 100 / event.total;
-  };
-  request.upload.onload = () => { status.textContent = 'File sent; waiting for device verification...'; };
-  request.onload = () => {
-    let result;
-    try { result = JSON.parse(request.responseText); }
-    catch (err) { status.textContent = 'Invalid response from device'; return; }
-    status.textContent = request.status === 200 ? 'Update verified; device is restarting.' :
-      'Update failed: ' + (result.error || request.status);
-  };
-  request.onerror = () => { status.textContent = 'Upload failed: device unavailable'; };
-  request.onloadend = () => { button.disabled = false; };
-  request.send(form.elements.firmware.files[0]);
-});
-</script></body></html>"""
-
 
 class _HttpError(Exception):
     def __init__(self, status, message):
@@ -90,7 +44,7 @@ def _json(client, status, value):
     client.sendall(data)
 
 
-def _decode_query(value):
+def _decode_query(value, plus_as_space=True):
     decoded = bytearray()
     i = 0
     while i < len(value):
@@ -104,7 +58,7 @@ def _decode_query(value):
             decoded.append(int(digits, 16))
             i += 3
         else:
-            decoded.append(32 if c == "+" else ord(c))
+            decoded.append(32 if plus_as_space and c == "+" else ord(c))
             i += 1
     try:
         return decoded.decode("utf-8")
@@ -184,12 +138,12 @@ def _list(client, path):
     _json(client, "200 OK", {"path": path, "entries": entries})
 
 
-def _download(client, path):
+def _download(client, path, content_type="application/octet-stream"):
     kind, size = _file_info(path)
     if kind != 0x8000:
         raise _HttpError("400 Bad Request", "path is not a file")
     with open(path, "rb") as source:
-        _header(client, "200 OK", size, "application/octet-stream")
+        _header(client, "200 OK", size, content_type)
         remaining = size
         while remaining:
             chunk = source.read(min(_CHUNK_SIZE, remaining))
@@ -264,6 +218,49 @@ def _delete(client, path):
     _json(client, "200 OK", {"ok": True, "path": path})
 
 
+def _web_home(client):
+    try:
+        kind, _ = _file_info(_WEB_ROOT + "/index.html")
+    except OSError as exc:
+        if not exc.args or exc.args[0] != errno.ENOENT:
+            raise
+        kind = None
+    if kind == 0x8000:
+        client.response_started = True
+        client.sendall(b"HTTP/1.1 302 Found\r\nLocation: /web/index.html\r\n"
+                       b"Content-Length: 0\r\nConnection: close\r\n\r\n")
+    else:
+        _header(client, "200 OK", len(_web_pages.INDEX), "text/html; charset=utf-8")
+        client.sendall(_web_pages.INDEX)
+
+
+def _web_file(client, target):
+    path = _decode_query(target.split("?", 1)[0], False)
+    if (not path.startswith("/web/") or "\0" in path or "\\" in path
+            or ".." in path.split("/")):
+        raise _HttpError("400 Bad Request", "invalid web path")
+    extension = path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
+    content_type = {
+        "html": "text/html; charset=utf-8",
+        "htm": "text/html; charset=utf-8",
+        "css": "text/css; charset=utf-8",
+        "js": "text/javascript; charset=utf-8",
+        "mjs": "text/javascript; charset=utf-8",
+        "json": "application/json",
+        "txt": "text/plain; charset=utf-8",
+        "svg": "image/svg+xml",
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "gif": "image/gif",
+        "webp": "image/webp",
+        "ico": "image/x-icon",
+        "woff": "font/woff",
+        "woff2": "font/woff2",
+    }.get(extension, "application/octet-stream")
+    _download(client, _WEB_ROOT + path[len("/web"):], content_type)
+
+
 def _ota_upload(client, headers, initial, ota):
     content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type != "application/octet-stream":
@@ -321,8 +318,8 @@ def _ota_upload(client, headers, initial, ota):
 def _handle(client, file_lock, ota):
     method, target, headers, initial = _request(client)
     if target == "/ota" and method == "GET":
-        _header(client, "200 OK", len(_OTA_PAGE), "text/html; charset=utf-8")
-        client.sendall(_OTA_PAGE)
+        _header(client, "200 OK", len(_web_pages.OTA), "text/html; charset=utf-8")
+        client.sendall(_web_pages.OTA)
         return
     if target == "/ota/status" and method == "GET":
         state, error, written, total = ota.status()
@@ -332,6 +329,18 @@ def _handle(client, file_lock, ota):
         return
     if target == "/ota/upload" and method == "POST":
         _ota_upload(client, headers, initial, ota)
+        return
+    web_path = target.split("?", 1)[0]
+    if method == "GET" and (web_path in ("/", "/index.html") or web_path.startswith("/web/")):
+        if not file_lock.acquire(False):
+            raise _HttpError("503 Service Unavailable", "Python service is busy")
+        try:
+            if web_path in ("/", "/index.html"):
+                _web_home(client)
+            else:
+                _web_file(client, target)
+        finally:
+            file_lock.release()
         return
     endpoint, path = _target(target)
     if (method, endpoint) not in (

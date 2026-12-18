@@ -191,6 +191,12 @@ Reboot the device after the configuration has been successfully saved.
 
 The integrated HTTP server provides remote access to the device file system through port `8080`.
 
+Opening `http://<device-ip>:8080/` redirects to the device file
+`/web/index.html` when it exists. Otherwise, a built-in home page provides
+an OTA link. Static resources under the device's `/web/` are available at
+`/web/...`. The file service does not create directories; create `/web/` and
+any subdirectories on the device before uploading files.
+
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/files?path=/` | List directory contents |

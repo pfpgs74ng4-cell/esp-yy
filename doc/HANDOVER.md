@@ -270,6 +270,12 @@ first-update rollback, and interrupted power separately.
 - Application termination is cooperative.
 - LittleFS stores startup scripts, applications, configuration, and resources.
 - HTTP file operations and application startup use shared synchronization.
+- Built-in HTML sources are `board/frozen/web/index.html` and `ota.html`;
+  CMake generates a frozen module in the build directory. The root redirects
+  to device LittleFS `/web/index.html` if present, or shows the built-in home.
+  `/web/...` serves device files; the file API cannot create directories.
+- The new web-page and static-file changes have not been tested on hardware
+  or built on Windows.
 - Do not modify upstream ESP-IDF or MicroPython source trees.
 - Add Yuanyuan-specific code under `projects/yuanyuan/board/` or repository scripts.
 
@@ -363,5 +369,6 @@ Before claiming success:
 - [Project README](../README.md)
 - [Runtime Design](RUNTIME_DESIGN.md)
 - [Dependency Manifest](../manifest.json)
+
 
 
