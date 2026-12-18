@@ -318,19 +318,19 @@ def _ota_upload(client, headers, initial, ota):
     _json(client, "200 OK", {"ok": True, "state": "rebooting"})
 
 
-def _handle(client, file_lock, ota=None):
+def _handle(client, file_lock, ota):
     method, target, headers, initial = _request(client)
-    if ota is not None and target == "/ota" and method == "GET":
+    if target == "/ota" and method == "GET":
         _header(client, "200 OK", len(_OTA_PAGE), "text/html; charset=utf-8")
         client.sendall(_OTA_PAGE)
         return
-    if ota is not None and target == "/ota/status" and method == "GET":
+    if target == "/ota/status" and method == "GET":
         state, error, written, total = ota.status()
         _json(client, "200 OK", {
             "state": state, "error": error, "bytes": written, "total": total,
         })
         return
-    if ota is not None and target == "/ota/upload" and method == "POST":
+    if target == "/ota/upload" and method == "POST":
         _ota_upload(client, headers, initial, ota)
         return
     endpoint, path = _target(target)
@@ -353,7 +353,7 @@ def _handle(client, file_lock, ota=None):
         file_lock.release()
 
 
-def _serve_client(sock, file_lock, ota=None):
+def _serve_client(sock, file_lock, ota):
     client = _Connection(sock)
     try:
         sock.settimeout(10)
@@ -395,7 +395,7 @@ def _serve(listener, file_lock, ota):
     listener.close()
 
 
-def start(file_lock, ota=None):
+def start(file_lock, ota):
     listener = socket.socket()
     try:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

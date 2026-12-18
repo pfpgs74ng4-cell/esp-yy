@@ -6,19 +6,11 @@ if [[ "${YUANYUAN_LOGGING_SCRIPT:-}" != "$(basename -- "$0")" ]]; then
 fi
 export YUANYUAN_LOGGING_SCRIPT=""
 project_dir="${esp_dir}/projects/yuanyuan"
-build_dir="${project_dir}/build-yuanyuan-final"
-package_dir="${esp_dir}/flash_package"
+build_dir="${project_dir}/build-yuanyuan-linux-unified"
 build_marker="${build_dir}/linux-build.complete"
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "build" && "$1" != "clean" && "$1" != "ota" ) ]]; then
-    echo "Usage: $0 [build|clean|ota]" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "build" && "$1" != "clean" ) ]]; then
+    echo "Usage: $0 [build|clean]" >&2
     exit 2
-fi
-variant_args=()
-if [[ "${1:-build}" == "ota" ]]; then
-    build_dir="${project_dir}/build-yuanyuan-ota"
-    package_dir="${esp_dir}/flash_package_ota"
-    build_marker="${build_dir}/linux-build.complete"
-    variant_args=(-D MICROPY_BOARD_VARIANT=OTA)
 fi
 if [[ "${1:-build}" == "clean" ]]; then
     if [[ -e "${build_dir}" || -L "${build_dir}" ]]; then
@@ -45,35 +37,11 @@ fi
 source "${esp_dir}/env.sh"
 python3 "${esp_dir}/setup_sources.py" check-micropython
 cd "${esp_dir}/micropython/ports/esp32"
-idf.py -D MICROPY_BOARD=YUANYUAN -D MICROPY_BOARD_DIR="${project_dir}/board" "${variant_args[@]}" -B "${build_dir}" build
-staging="$(mktemp -d "${esp_dir}/.flash_package.XXXXXXXX")"
-trap 'if [[ -n "${staging:-}" && -d "${staging}" ]]; then gio trash "${staging}"; fi' EXIT
-python "${esp_dir}/package_firmware.py" "${build_dir}" "${staging}"
-cp "${esp_dir}/flash.sh" "${staging}/flash.sh"
-chmod +x "${staging}/flash.sh"
-cp "${esp_dir}/serial-monitor.sh" "${staging}/serial-monitor.sh"
-cp "${esp_dir}/linux_log.py" "${staging}/linux_log.py"
-chmod +x "${staging}/serial-monitor.sh"
-printf 'Linux build completed successfully.\n' > "${staging}/linux-build.complete"
-if [[ "${1:-build}" == "ota" ]]; then
-    printf 'OTA partition migration can overwrite existing data.\n' > "${staging}/ota-migration-required"
-fi
-if [[ -e "${package_dir}" ]]; then
-    if command -v gio >/dev/null 2>&1; then
-        gio trash "${package_dir}"
-    else
-        rm -rf -- "${package_dir}"
-    fi
-fi
-mv "${staging}" "${package_dir}"
-staging=""
+idf.py -D MICROPY_BOARD=YUANYUAN -D MICROPY_BOARD_DIR="${project_dir}/board" -B "${build_dir}" build
+python "${esp_dir}/package_firmware.py" "${build_dir}"
 mkdir -p "${build_dir}"
 printf 'Linux build completed successfully.\n' > "${build_marker}"
-printf '\nFlash package: %s\n' "${package_dir}"
-if [[ "${1:-build}" == "ota" ]]; then
-    printf 'OTA partition migration can overwrite existing data; back up the device before flashing.\n'
-    printf 'Flash with: %s/flash.sh /dev/ttyUSB0 --confirm-ota-migration\n' "${package_dir}"
-else
-    printf 'Flash with: %s/flash.sh /dev/ttyUSB0\n' "${package_dir}"
-fi
+printf 'Serial flashing resets OTA selection and migration can overwrite data; back up first.\n'
+printf 'Flash with: %s/flash.sh /dev/ttyUSB0 --confirm-ota-migration\n' "${esp_dir}"
+
 

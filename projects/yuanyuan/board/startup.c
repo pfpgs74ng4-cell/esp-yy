@@ -25,9 +25,7 @@
 #include "py/mphal.h"
 #include "py/mpthread.h"
 
-#if YUANYUAN_OTA
 void yuanyuan_ota_init(void);
-#endif
 
 #define SCRIPT_PATH_SIZE 192
 #define WIFI_SSID_SIZE 33
@@ -395,9 +393,7 @@ void board_startup(void) {
     state_mutex = xSemaphoreCreateMutex();
     ESP_ERROR_CHECK(script_queue && state_mutex ? ESP_OK : ESP_ERR_NO_MEM);
 
-    #if YUANYUAN_OTA
     yuanyuan_ota_init();
-    #endif
 
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();

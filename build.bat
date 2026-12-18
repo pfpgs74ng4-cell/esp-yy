@@ -15,7 +15,7 @@ set "PROJECT_DIR=%ESP_DIR%\projects\yuanyuan"
 set "IDF_DIR="
 set "IDF_TOOLS_PATH=%ESP_DIR%\tools\windows"
 set "IDF_PYTHON_ENV_PATH="
-set "BUILD_DIR=%PROJECT_DIR%\build-yuanyuan-windows"
+set "BUILD_DIR=%PROJECT_DIR%\build-yuanyuan-windows-unified"
 set "BUILD_MARKER=%BUILD_DIR%\windows-build.complete"
 if not "%~2"=="" goto :usage
 if "%~1"=="" goto :build
@@ -117,11 +117,16 @@ if not exist "%BUILD_DIR%\flash_args" (
     echo ERROR: Build did not produce flash_args. 1>&2
     exit /b 1
 )
+"%IDF_PYTHON%" "%ESP_DIR%\package_firmware.py" "%BUILD_DIR%"
+if errorlevel 1 (
+    echo ERROR: Firmware packaging failed. 1>&2
+    exit /b 1
+)
 > "%BUILD_MARKER%" echo Windows build completed successfully.
 if errorlevel 1 (
     echo ERROR: Could not write the build marker. 1>&2
     exit /b 1
 )
-echo Windows build complete: "%BUILD_DIR%"
-echo Flash with: flash.bat COM3
+echo Serial flashing resets OTA selection and migration can overwrite data; back up first.
+echo Flash with: flash.bat COM3 --confirm-ota-migration
 exit /b 0

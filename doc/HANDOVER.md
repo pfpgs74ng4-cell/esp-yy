@@ -105,7 +105,19 @@ services ready. Both OTA records passed CRC checks; the B-slot image matched
 the supplied BIN using esptool verification. This was an A-to-B update using
 the same firmware, not a test of a different version. B-to-A updates, rollback,
 bad images, interruption and power loss remain unverified on hardware. The
-normal variant also builds; local OTA Web host tests passed.
+earlier factory build also built; local OTA Web host tests passed.
+The new unified Windows build, package, and flash scripts have not been tested
+on Windows or a Windows-connected target. The unified firmware has not yet been
+flashed to the target.
+
+The unified Linux build succeeded from a new cache on 2026-12-18. Its binary
+partition table matches the A/B layout below; the two packaged application BINs
+match the build image. Host checks covered package preservation, rejection of
+the old layout, HTTP file/OTA routing, and the flash confirmation guard.
+The copied Linux package's confirmed flash and monitor flow was also exercised
+with simulated tools, not hardware.
+The original factory `flash_package/` was preserved under
+`archives/packages-20261218-170717-vz1l5vr0/flash_package/`.
 
 ### Pending or Not Implemented
 
@@ -135,8 +147,8 @@ projects/yuanyuan/examples/
 micropython/              Upstream MicroPython checkout
 esp-idf-v5.5.2/           Upstream ESP-IDF checkout
 tools/                    Local SDK/toolchain cache
-flash_package/            Generated Linux flash package
-flash_package_ota/        Generated Linux OTA flash package
+flash_package/            Generated cross-platform serial flash package
+ota_package/              Generated OTA application image
 ```
 
 Generated SDK/toolchain/build directories and firmware packages are excluded from Git.
@@ -148,7 +160,7 @@ Generated SDK/toolchain/build directories and firmware packages are excluded fro
 ```bash
 ./setup.sh
 ./build.sh
-./flash.sh /dev/ttyUSB0
+./flash.sh /dev/ttyUSB0 --confirm-ota-migration
 ```
 
 Clean build:
@@ -164,8 +176,9 @@ Activate ESP-IDF for extra commands:
 source ./env.sh
 ```
 
-`build.sh` produces `flash_package/`. For flashing on a different Linux machine,
-copy the complete directory and run `./flash.sh <serial-port>` inside it. The
+`build.sh` produces `flash_package/` and `ota_package/`. For flashing on a
+different Linux machine, copy the complete flash directory and run
+`./flash.sh <serial-port> --confirm-ota-migration` inside it. The
 flashing machine needs Python 3 with `esptool`, minicom, and serial-port access,
 not the full ESP-IDF toolchain. Flash logs are written beside the invoked script;
 serial logs are under the repository root or copied package's `logs/`.
@@ -179,15 +192,23 @@ when available. Do not assume a server's port 8080 is the board's file service.
 ```bat
 setup.bat
 build.bat
-flash.bat COM3
+flash.bat COM3 --confirm-ota-migration
 ```
 
-Windows and Linux use separate build caches and toolchains.
+Windows and Linux use separate new build caches (`build-yuanyuan-windows-unified/`
+and `build-yuanyuan-linux-unified/`) and toolchains. Both builds create the
+same two package types; their `yuanyuan.bin` files are identical within one build.
+Previous output packages are moved to a unique directory under `archives/`,
+not deleted. Existing legacy caches are not reused or removed. A copied flash
+package supports either platform; Windows requires Python with esptool and can
+optionally open PuTTY. When transferring a Windows-generated package to Linux,
+restore executable permissions on the shell scripts if needed. The new Windows
+commands are not yet validated.
 
 ### OTA Migration and Validation
 
-The default layout remains unchanged. `./build.sh ota` builds an independent
-variant and package. Its 32 MiB flash layout is:
+The default build uses this A/B layout. One build supplies both serial-flash
+files and an application BIN for browser upload. Its 32 MiB flash layout is:
 
 | Partition | Offset | Size |
 |---|---:|---:|
@@ -205,21 +226,30 @@ partition migration nor the flash script migrates or restores its files.
 1. Back up the entire existing LittleFS, including `/yuanyuan_wifi.json`,
    `/boot.py`, `/main.py`, applications and resources. Verify the backup.
 2. With explicit authorization to destroy the old layout, erase the **new**
-   VFS region so MicroPython can create a fresh filesystem. This also destroys
-   old filesystem contents:
+   VFS region so MicroPython can create a fresh filesystem. This destroys old
+   filesystem contents. Do not erase it when merely reflashing an already
+   migrated device. On Linux, with Python 3 and esptool installed:
    `python3 -m esptool --chip esp32s3 --port <port> --after no_reset erase_region 0x620000 0x19e0000`.
-   The machine needs Python 3 and esptool.
-3. Copy the complete `flash_package_ota/` if flashing elsewhere, then run
-   `./flash.sh <port> --confirm-ota-migration` inside it. The confirmation flag
-   is mandatory for this package; it does not back up or erase the VFS.
+   On Windows, after `setup.bat`, run from the repository root in Command Prompt:
+   ```bat
+   set "IDF_TOOLS_PATH=%CD%\tools\windows"
+   call "esp-idf-v5.5.2\export.bat"
+   python -m esptool --chip esp32s3 --port COM3 --after no_reset erase_region 0x620000 0x19e0000
+   ```
+3. On Linux, copy the complete `flash_package/` if flashing elsewhere, then
+   run `./flash.sh <port> --confirm-ota-migration` inside it. On Windows, run
+   `flash.bat COM3 --confirm-ota-migration` in the repository or copied
+   package. The confirmation flag is mandatory for either flash command;
+   neither backs up or erases VFS. Serial flashing resets OTA selection data.
 4. Restore the files and Wi-Fi configuration as appropriate. Confirm boot and
    network operation before attempting an OTA update.
 
 For updates, open `http://<device-ip>:8080/ota`, choose
-`projects/yuanyuan/build-yuanyuan-ota/micropython.bin`, and optionally enter its
-SHA-256. The browser uploads directly to the device; no separate firmware
-server is needed. On success the device reboots and in-memory status resets.
-Use only this OTA variant for both slots, not the normal factory image. Only
+`ota_package/yuanyuan.bin` and
+optionally enter its SHA-256. The browser uploads directly to the device; no
+separate firmware server is needed. On success the device reboots and in-memory
+status resets.
+Use only a compatible A/B image for both slots, not a factory image. Only
 the app image is updated, not the bootloader or partition table. The same OTA
 BIN can be installed into either slot; it must target this board and layout.
 

@@ -60,7 +60,7 @@ ESP-IDF Console task         HTTP file service thread
 8. The command service waits for native console requests.
 
 A blocking or failing `/boot.py` can prevent runtime services from starting.
-In the OTA variant, Wi-Fi connection also starts asynchronous NTP synchronization
+Wi-Fi connection also starts asynchronous NTP synchronization
 using `pool.ntp.org` when the clock is unset.
 
 ## ESP Console
@@ -195,7 +195,7 @@ Credentials are stored in plaintext. Reboot after a successful configuration cha
 
 ## Firmware OTA
 
-The optional Linux OTA variant uses separate `ota_0` and `ota_1` application
+The firmware uses separate `ota_0` and `ota_1` application
 slots and ESP-IDF bootloader rollback. The browser page `/ota` sends a BIN to
 `POST /ota/upload` as `application/octet-stream`, with a positive
 `Content-Length` no greater than the inactive slot and an optional
@@ -211,7 +211,7 @@ in RAM. NTP synchronization is independent of uploads and its failure does not
 block them.
 
 The bootloader marks the new image pending verification. If the new firmware
-reaches this variant's board startup, its 90-second native watchdog reboots
+reaches board startup, its 90-second native watchdog reboots
 when runtime services have not confirmed it; the bootloader can then roll back.
 Firmware without this watchdog, or stuck earlier in startup, may not reboot
 automatically. Confirmation occurs after the application manager is

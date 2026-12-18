@@ -1,20 +1,16 @@
 def _board_boot():
     import errno
+    import network
     import os
     import _wifi_config
+    import _yuanyuan_ota
 
     _wifi_config.connect()
-    try:
-        import _yuanyuan_ota
-    except ImportError:
-        _yuanyuan_ota = None
-    if _yuanyuan_ota is not None:
-        import network
-        if network.WLAN(network.WLAN.IF_STA).isconnected():
-            try:
-                _yuanyuan_ota.start_time_sync()
-            except OSError as exc:
-                print("OTA: could not start NTP synchronization:", exc)
+    if network.WLAN(network.WLAN.IF_STA).isconnected():
+        try:
+            _yuanyuan_ota.start_time_sync()
+        except OSError as exc:
+            print("OTA: could not start NTP synchronization:", exc)
     try:
         os.stat("/boot.py")
     except OSError as exc:
@@ -25,3 +21,4 @@ def _board_boot():
 
 
 _board_boot()
+

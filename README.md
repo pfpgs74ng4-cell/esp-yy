@@ -10,7 +10,7 @@ Yuanyuan is a lightweight, programmable embedded platform based on ESP32-S3, ESP
 - Multi-application management
 - Wi-Fi with DHCP and static IP configuration
 - HTTP-based remote file management
-- Optional A/B firmware OTA by browser upload
+- A/B firmware OTA by browser upload
 - Windows graphical file manager
 - Cross-platform development and build environment
 - Version-controlled SDK and toolchain configuration
@@ -38,7 +38,7 @@ All commands are executed from the repository root. Git, Python 3, and the requi
 ```bash
 ./setup.sh
 ./build.sh
-./flash.sh /dev/ttyUSB0
+./flash.sh /dev/ttyUSB0 --confirm-ota-migration
 ```
 
 Setup installs minicom with `apt-get` when available. If a source download is
@@ -49,7 +49,7 @@ interrupted, inspect any partial checkout before retrying setup.
 ```bat
 setup.bat
 build.bat
-flash.bat COM3
+flash.bat COM3 --confirm-ota-migration
 ```
 
 Replace the serial port with the actual device port.
@@ -61,14 +61,22 @@ Serial logs are saved in the repository's `logs/`, or in `flash_package/logs/`
 when the package is copied elsewhere. After flashing, minicom opens at 115200
 baud; press `Ctrl-A`, then `X` to exit.
 
-To flash from another Linux machine, copy the complete `flash_package/` directory
-there. The machine needs Python 3 with `esptool`, minicom, and permission to access
-the serial device; the full ESP-IDF environment is not required:
+Each build creates `flash_package/` for serial flashing and `ota_package/`
+for browser updates. Both contain the same application image. Existing packages
+are preserved under `archives/` when replaced.
+
+To flash from another machine, copy the complete `flash_package/` directory.
+The machine needs Python 3 with `esptool` and access to the serial device; the
+full ESP-IDF environment is not required. Linux also needs minicom:
 
 ```bash
 cd flash_package
-./flash.sh /dev/ttyACM0
+./flash.sh /dev/ttyACM0 --confirm-ota-migration
 ```
+
+On Windows, run `flash.bat COM3 --confirm-ota-migration` inside the package.
+PuTTY is optional for the serial monitor. If copying from Windows to Linux
+loses executable permissions, run `chmod +x flash.sh serial-monitor.sh` first.
 
 ### Clean Build
 
@@ -86,16 +94,19 @@ build.bat clean
 build.bat
 ```
 
-### Firmware OTA (Linux build)
+### Firmware OTA
 
-`./build.sh ota` creates a separate `flash_package_ota/` with two 3 MiB app
-slots. This changes the partition layout and **destroys access to the existing
-LittleFS data**; back up and verify all files before migration. Follow the
-[migration instructions](doc/HANDOVER.md#ota-migration-and-validation) before
-flashing. The ordinary build and flash package retain their existing layout.
+The default build creates `ota_package/yuanyuan.bin` for browser updates.
+The new unified Windows build and package scripts have not yet been validated
+on Windows.
 
-After migration, open `http://<device-ip>:8080/ota` and select the OTA build's
-`micropython.bin`, optionally providing its SHA-256 checksum. The device writes
+The OTA layout has two 3 MiB app slots. Migrating to it **destroys access to
+the existing LittleFS data**; back up and verify all files first. Follow the
+[migration instructions](doc/HANDOVER.md#ota-migration-and-validation).
+Serial flashing resets OTA selection data even on an already migrated device.
+
+After migration, open `http://<device-ip>:8080/ota` and select the OTA
+application BIN above, optionally providing its SHA-256 checksum. The device writes
 the upload directly to the inactive slot, verifies the image, and
 reboots; an unconfirmed boot can roll back. Only firmware built for this OTA
 layout is suitable. OTA updates the application image, not the bootloader,
@@ -222,6 +233,7 @@ esp-yy/
 │       ├── board/
 │       └── examples/
 ├── flash_package/
+├── ota_package/
 └── doc/
     ├── HANDOVER.md
     └── RUNTIME_DESIGN.md

@@ -4,12 +4,8 @@ def _service():
     import sys
     import _thread
     import _yuanyuan
+    import _yuanyuan_ota
     import _app_manager
-
-    try:
-        import _yuanyuan_ota
-    except ImportError:
-        _yuanyuan_ota = None
 
     file_lock = _thread.allocate_lock()
     _app_manager._init(file_lock)
@@ -22,7 +18,7 @@ def _service():
         print("File server failed to start:")
         sys.print_exception(exc)
 
-    if _yuanyuan_ota is not None and file_server_ready:
+    if file_server_ready:
         try:
             _yuanyuan_ota.confirm()
         except OSError as exc:

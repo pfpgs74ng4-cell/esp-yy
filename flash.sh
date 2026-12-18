@@ -20,12 +20,12 @@ if [[ "${YUANYUAN_LOGGING_SCRIPT:-}" != "$(basename -- "$0")" ]]; then
     exec "${script_dir}/serial-monitor.sh" "$1"
 fi
 export YUANYUAN_LOGGING_SCRIPT=""
-if [[ ! -f "${package_dir}/linux-build.complete" || ! -f "${package_dir}/flash_args" ]]; then
-    echo "ERROR: No successful Linux build package found. Run ./build.sh first." >&2
+if [[ ! -f "${package_dir}/firmware-package.complete" || ! -f "${package_dir}/flash_args" ]]; then
+    echo "ERROR: No unified A/B flash package found. Run ./build.sh or build.bat first." >&2
     exit 1
 fi
-if [[ -f "${package_dir}/ota-migration-required" && "${2:-}" != "--confirm-ota-migration" ]]; then
-    echo "ERROR: OTA partition migration can overwrite device data. Back up first and use --confirm-ota-migration." >&2
+if [[ "${2:-}" != "--confirm-ota-migration" ]]; then
+    echo "ERROR: Serial flashing resets OTA selection; migration can overwrite data. Back up first and use --confirm-ota-migration." >&2
     exit 1
 fi
 if [[ -f "${esp_dir}/env.sh" ]]; then
@@ -41,3 +41,4 @@ fi
 cd "${package_dir}"
 "${flash_python}" -m esptool --chip esp32s3 --port "$1" --baud 460800 --before default_reset --after hard_reset write_flash @flash_args
 printf '\nFlash complete: %s\n' "$1"
+
