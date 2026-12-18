@@ -40,6 +40,9 @@ All commands are executed from the repository root. Git, Python 3, and the requi
 ./flash.sh /dev/ttyUSB0
 ```
 
+Setup installs minicom with `apt-get` when available. If a source download is
+interrupted, inspect any partial checkout before retrying setup.
+
 ### Windows
 
 ```bat
@@ -51,6 +54,20 @@ flash.bat COM3
 Replace the serial port with the actual device port.
 
 The setup scripts automatically download the required SDKs, initialize submodules, and install the development toolchain.
+
+Linux build and flash output is saved in `logs/` beside the invoked script.
+Serial logs are saved in the repository's `logs/`, or in `flash_package/logs/`
+when the package is copied elsewhere. After flashing, minicom opens at 115200
+baud; press `Ctrl-A`, then `X` to exit.
+
+To flash from another Linux machine, copy the complete `flash_package/` directory
+there. The machine needs Python 3 with `esptool`, minicom, and permission to access
+the serial device; the full ESP-IDF environment is not required:
+
+```bash
+cd flash_package
+./flash.sh /dev/ttyACM0
+```
 
 ### Clean Build
 
@@ -182,10 +199,11 @@ esp-yy/
 ├── projects/
 │   └── yuanyuan/
 │       ├── board/
-│       ├── examples/
-│       └── RUNTIME_ARCHITECTURE.md
+│       └── examples/
 ├── flash_package/
-└── HANDOVER.md
+└── doc/
+    ├── HANDOVER.md
+    └── RUNTIME_DESIGN.md
 ```
 
 SDKs, toolchains, build caches, and generated firmware packages are excluded from version control.
@@ -196,22 +214,24 @@ SDKs, toolchains, build caches, and generated firmware packages are excluded fro
 
 | Feature | Status |
 |---|---|
-| Firmware Build and Boot | Verified |
+| Firmware Build and Boot | Initially validated on Windows and Linux |
+| Linux Copied Flash Package and Serial Monitor | Initially validated on target |
 | BIOS Information | Implemented |
 | ESP Console | Verified |
 | MicroPython Runtime | Verified |
 | Multi-Application Management | Verified |
 | Wi-Fi DHCP / Static IP | Verified |
 | HTTP File Service | Verified |
-| Windows File Manager | Implemented |
+| Windows Setup, Build and Flash | Preliminary validation completed |
+| Windows File Manager | Preliminary validation completed |
 | LCD Display | Planned |
 | Motor Control | Planned |
 | Mobile Remote Control | Planned |
 
 ## Documentation
 
-- [Runtime Architecture](projects/yuanyuan/RUNTIME_ARCHITECTURE.md)
-- [Project Handover](HANDOVER.md)
+- [Runtime Design](doc/RUNTIME_DESIGN.md)
+- [Project Handover](doc/HANDOVER.md)
 - [Dependency Manifest](manifest.json)
 
 ## Security Notice

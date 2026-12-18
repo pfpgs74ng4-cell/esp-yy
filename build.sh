@@ -1,19 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 esp_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ "${YUANYUAN_LOGGING_SCRIPT:-}" != "$(basename -- "$0")" ]]; then
+    exec python3 "${esp_dir}/linux_log.py" "$0" "$@"
+fi
+export YUANYUAN_LOGGING_SCRIPT=""
 project_dir="${esp_dir}/projects/yuanyuan"
 build_dir="${project_dir}/build-yuanyuan-final"
 package_dir="${esp_dir}/flash_package"
+build_marker="${build_dir}/linux-build.complete"
 if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "build" && "$1" != "clean" ) ]]; then
     echo "Usage: $0 [build|clean]" >&2
     exit 2
 fi
 if [[ "${1:-build}" == "clean" ]]; then
     if [[ -e "${build_dir}" || -L "${build_dir}" ]]; then
-        gio trash -- "${build_dir}"
-        echo "Moved build directory to trash: ${build_dir}"
+        if command -v gio >/dev/null 2>&1; then
+            gio trash -- "${build_dir}"
+            echo "Moved build directory to trash: ${build_dir}"
+        else
+            rm -rf -- "${build_dir}"
+            echo "Removed build directory: ${build_dir}"
+        fi
     else
         echo "Build directory does not exist: ${build_dir}"
+    fi
+    if [[ -f "${build_marker}" ]]; then
+        rm -f -- "${build_marker}"
     fi
     exit 0
 fi
@@ -31,10 +44,21 @@ trap 'if [[ -n "${staging:-}" && -d "${staging}" ]]; then gio trash "${staging}"
 python "${esp_dir}/package_firmware.py" "${build_dir}" "${staging}"
 cp "${esp_dir}/flash.sh" "${staging}/flash.sh"
 chmod +x "${staging}/flash.sh"
+cp "${esp_dir}/serial-monitor.sh" "${staging}/serial-monitor.sh"
+cp "${esp_dir}/linux_log.py" "${staging}/linux_log.py"
+chmod +x "${staging}/serial-monitor.sh"
+printf 'Linux build completed successfully.\n' > "${staging}/linux-build.complete"
 if [[ -e "${package_dir}" ]]; then
-    gio trash "${package_dir}"
+    if command -v gio >/dev/null 2>&1; then
+        gio trash "${package_dir}"
+    else
+        rm -rf -- "${package_dir}"
+    fi
 fi
 mv "${staging}" "${package_dir}"
 staging=""
+mkdir -p "${build_dir}"
+printf 'Linux build completed successfully.\n' > "${build_marker}"
 printf '\nFlash package: %s\n' "${package_dir}"
 printf 'Flash with: %s/flash.sh /dev/ttyUSB0\n' "${package_dir}"
+
