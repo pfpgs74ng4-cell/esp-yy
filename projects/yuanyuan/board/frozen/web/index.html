@@ -1,12 +1,238 @@
+
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Yuanyuan</title>
-<style>body{font-family:sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5}</style>
-</head><body>
-<h1>Yuanyuan</h1>
-<p>No custom home page is installed at <code>/web/index.html</code>.</p>
-<p><a href="/ota">Firmware update</a></p>
-<p>Warning: this service is unauthenticated and unencrypted. Use only on a trusted isolated network.</p>
-</body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yuanyuan | Robot Platform</title>
 
+<style>
+* {
+    box-sizing: border-box;
+}
 
+body {
+    margin: 0;
+    padding: 24px;
+    background: #0b1220;
+    color: #e2e8f0;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+}
+
+main {
+    max-width: 560px;
+    margin: 24px auto;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo {
+    width: 48px;
+    height: 48px;
+    background: #172c40;
+    border-radius: 12px;
+}
+
+.brand-name {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.subtitle {
+    color: #94a3b8;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.status {
+    color: #4ade80;
+    font-size: 11px;
+}
+
+h1 {
+    font-size: 29px;
+    margin: 0 0 6px;
+}
+
+h2 {
+    font-size: 16px;
+    margin: 0;
+}
+
+p {
+    color: #94a3b8;
+    font-size: 13px;
+    margin: 6px 0 18px;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.card {
+    background: #111c2e;
+    border: 1px solid #263449;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.info-grid .card {
+    margin: 0;
+}
+
+.label {
+    color: #94a3b8;
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+.value {
+    font-size: 17px;
+    font-weight: 600;
+    margin-top: 5px;
+}
+
+.button {
+    display: block;
+    padding: 11px;
+    border-radius: 7px;
+    background: #67e8f9;
+    color: #083344;
+    text-align: center;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.button:hover {
+    background: #a5f3fc;
+}
+
+.notice {
+    border: 1px dashed #334155;
+    border-radius: 8px;
+    padding: 13px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.notice strong {
+    color: #cbd5e1;
+}
+
+code {
+    color: #67e8f9;
+    overflow-wrap: anywhere;
+}
+
+.warning {
+    color: #d4ad6a;
+    font-size: 11px;
+    margin-top: 18px;
+}
+
+footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1px solid #263449;
+    margin-top: 20px;
+    padding-top: 13px;
+    color: #64748b;
+    font-size: 10px;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+    <div class="brand">
+        <svg class="logo" viewBox="0 0 48 48"
+             xmlns="http://www.w3.org/2000/svg">
+            <g stroke="#67e8f9" stroke-width="2"
+               fill="none" stroke-linecap="round"
+               stroke-linejoin="round">
+                <path d="M12 19L8 10L20 14H28L40 10L36 19
+                         V31L29 37H19L12 31Z"/>
+                <path d="M19 30L24 33L29 30"/>
+                <circle cx="18" cy="23" r="1.5"
+                        fill="#67e8f9"/>
+                <circle cx="30" cy="23" r="1.5"
+                        fill="#67e8f9"/>
+            </g>
+        </svg>
+
+        <div>
+            <div class="brand-name">YUANYUAN</div>
+            <div class="subtitle">ROBOT PLATFORM</div>
+        </div>
+    </div>
+
+    <div class="status">&#9679; ONLINE</div>
+</header>
+
+<h1>Hello, Explorer!</h1>
+<p>Welcome to the Yuanyuan embedded system.</p>
+
+<div class="info-grid">
+    <div class="card">
+        <div class="label">PROCESSOR</div>
+        <div class="value">ESP32-S3</div>
+    </div>
+
+    <div class="card">
+        <div class="label">PLATFORM</div>
+        <div class="value">MicroPython</div>
+    </div>
+</div>
+
+<section class="card">
+    <h2>Firmware Update</h2>
+    <p>Install a new system firmware via OTA.</p>
+    <a class="button" href="/ota">
+        Open Firmware Update &rarr;
+    </a>
+</section>
+
+<section class="notice">
+    <strong>Default Home Page</strong>
+    <div>
+        Install <code>/web/index.html</code>
+        to customize this interface.
+    </div>
+</section>
+
+<div class="warning">
+    &#9888; Security notice: Unauthenticated and
+    unencrypted service. Use only on a trusted
+    isolated network.
+</div>
+
+<footer>
+    <span>YUANYUAN PROJECT</span>
+    <span>PHASE 01 &middot; EMBEDDED SYSTEM</span>
+</footer>
+
+</main>
+</body>
+</html>

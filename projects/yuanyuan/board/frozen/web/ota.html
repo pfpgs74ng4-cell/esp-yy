@@ -1,47 +1,637 @@
+
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Yuanyuan OTA</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yuanyuan | Firmware Update</title>
+
 <style>
-body{font-family:sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
-label,input,progress{display:block;width:100%;box-sizing:border-box}
-input{margin:.4rem 0 1rem}button{padding:.5rem 1rem}progress{margin:1rem 0}
-</style></head>
-<body><h1>Firmware update</h1>
-<p>Warning: this service is unauthenticated and unencrypted. Use only on a trusted isolated network.</p>
-<form id="ota">
-<label>Firmware BIN <input name="firmware" type="file" accept=".bin" required></label>
-<label>SHA-256 (optional) <input name="sha256" maxlength="64" pattern="[0-9a-fA-F]{64}"></label>
-<button type="submit">Upload and update</button></form>
-<progress id="progress" max="100" value="0"></progress>
-<p id="status" role="status">Ready</p>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px;
+    background: #0b1220;
+    color: #e2e8f0;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+}
+
+main {
+    max-width: 560px;
+    margin: 24px auto;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 26px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo {
+    width: 48px;
+    height: 48px;
+    background: #172c40;
+    border-radius: 12px;
+}
+
+.brand-name {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.subtitle {
+    color: #94a3b8;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+a {
+    color: #67e8f9;
+    text-decoration: none;
+    font-size: 12px;
+}
+
+h1 {
+    font-size: 27px;
+    margin: 0;
+}
+
+p {
+    color: #94a3b8;
+    font-size: 13px;
+    margin: 5px 0 20px;
+}
+
+.card {
+    background: #111c2e;
+    border: 1px solid #263449;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 12px;
+}
+
+.label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+.optional {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.file-box {
+    position: relative;
+    display: block;
+    padding: 22px;
+    text-align: center;
+    background: #0b1220;
+    border: 1px dashed #475569;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.file-box:hover,
+.file-box:focus-within {
+    border-color: #67e8f9;
+}
+
+.file-box input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.file-name {
+    color: #67e8f9;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.file-size {
+    color: #94a3b8;
+    font-size: 11px;
+    margin-top: 5px;
+}
+
+.field {
+    margin-top: 18px;
+}
+
+input[type="text"] {
+    width: 100%;
+    padding: 11px;
+    background: #0b1220;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+input[type="text"]:focus {
+    outline: 1px solid #67e8f9;
+}
+
+.hint {
+    color: #94a3b8;
+    font-size: 11px;
+    margin: 6px 0 17px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    background: #67e8f9;
+    color: #083344;
+    border: 0;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background: #a5f3fc;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#percent {
+    color: #67e8f9;
+    font-family: monospace;
+}
+
+progress {
+    display: block;
+    width: 100%;
+    height: 7px;
+    margin: 14px 0;
+    appearance: none;
+    border: 0;
+    border-radius: 5px;
+    background: #263449;
+    overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+    background: #263449;
+}
+
+progress::-webkit-progress-value {
+    background: #67e8f9;
+    transition: width .2s;
+}
+
+progress::-moz-progress-bar {
+    background: #67e8f9;
+}
+
+.steps {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    color: #64748b;
+    font-size: 10px;
+}
+
+.steps .active {
+    color: #67e8f9;
+    font-weight: 600;
+}
+
+.steps .done {
+    color: #4ade80;
+}
+
+.status {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #263449;
+    color: #94a3b8;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.status.success {
+    color: #4ade80;
+}
+
+.status.error {
+    color: #f87171;
+}
+
+.status.warning {
+    color: #d4ad6a;
+}
+
+.notice {
+    margin-top: 18px;
+    padding: 12px;
+    border-left: 3px solid #d4ad6a;
+    border-radius: 4px;
+    background: #d4ad6a0a;
+    color: #d4ad6a;
+    font-size: 11px;
+}
+
+footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1px solid #263449;
+    margin-top: 20px;
+    padding-top: 13px;
+    color: #64748b;
+    font-size: 10px;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+    <div class="brand">
+        <svg class="logo" viewBox="0 0 48 48"
+             xmlns="http://www.w3.org/2000/svg">
+            <g stroke="#67e8f9" stroke-width="2"
+               fill="none" stroke-linecap="round"
+               stroke-linejoin="round">
+                <path d="M12 19L8 10L20 14H28L40 10L36 19
+                         V31L29 37H19L12 31Z"/>
+                <path d="M19 30L24 33L29 30"/>
+                <circle cx="18" cy="23" r="1.5"
+                        fill="#67e8f9"/>
+                <circle cx="30" cy="23" r="1.5"
+                        fill="#67e8f9"/>
+            </g>
+        </svg>
+
+        <div>
+            <div class="brand-name">YUANYUAN</div>
+            <div class="subtitle">ROBOT PLATFORM</div>
+        </div>
+    </div>
+
+    <a href="/" id="home">&larr; Home</a>
+</header>
+
+<h1>Firmware Update</h1>
+<p>Over-the-air system firmware upgrade.</p>
+
+<form id="ota" class="card">
+
+    <label class="label" for="firmware">
+        Firmware image
+    </label>
+
+    <label class="file-box">
+        <svg width="30" height="30"
+             viewBox="0 0 24 24"
+             fill="none" stroke="#67e8f9"
+             stroke-width="1.5"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+            <path d="M12 16V3m-5 5 5-5 5 5
+                     M4 16v4h16v-4"/>
+        </svg>
+
+        <div class="file-name" id="file-name">
+            Select firmware file
+        </div>
+
+        <div class="file-size" id="file-size">
+            Supported format: .bin
+        </div>
+
+        <input id="firmware" name="firmware"
+               type="file" accept=".bin" required
+               aria-label="Select firmware BIN file">
+    </label>
+
+    <div class="field">
+        <label class="label" for="sha256">
+            SHA-256 checksum
+            <span class="optional">Optional</span>
+        </label>
+
+        <input id="sha256" name="sha256"
+               type="text"
+               maxlength="64"
+               pattern="[0-9a-fA-F]{64}"
+               autocomplete="off"
+               spellcheck="false"
+               placeholder="Enter 64-character SHA-256 hash">
+
+        <div class="hint">
+            Verify the firmware image against
+            a trusted checksum.
+        </div>
+    </div>
+
+    <button id="submit" type="submit" disabled>
+        Upload and Update
+    </button>
+
+</form>
+
+<section class="card">
+    <div class="progress-header">
+        <span>Update Progress</span>
+        <span id="percent">0%</span>
+    </div>
+
+    <progress id="progress" max="100" value="0">
+    </progress>
+
+    <div class="steps">
+        <span class="active">01 SELECT</span>
+        <span>02 UPLOAD</span>
+        <span>03 VERIFY</span>
+        <span>04 RESTART</span>
+    </div>
+
+    <div id="status" class="status"
+         role="status" aria-live="polite">
+        Ready for firmware update
+    </div>
+</section>
+
+<div class="notice">
+    <strong>&#9888; Important</strong>
+    <div>
+        Do not disconnect power or network
+        during the update.
+    </div>
+    <div>
+        This service is unauthenticated and
+        unencrypted. Use only on a trusted
+        isolated network.
+    </div>
+</div>
+
+<footer>
+    <span>YUANYUAN PROJECT</span>
+    <span>PHASE 01 &middot; OTA SERVICE</span>
+</footer>
+
+</main>
+
 <script>
+const form = document.getElementById('ota');
+const firmware = document.getElementById('firmware');
+const sha256 = document.getElementById('sha256');
+const button = document.getElementById('submit');
 const status = document.getElementById('status');
 const progress = document.getElementById('progress');
-document.getElementById('ota').addEventListener('submit', e => {
-  e.preventDefault();
-  const form = e.target;
-  const button = form.querySelector('button');
-  const request = new XMLHttpRequest();
-  button.disabled = true;
-  progress.value = 0;
-  status.textContent = 'Uploading...';
-  request.open('POST', '/ota/upload');
-  request.setRequestHeader('Content-Type', 'application/octet-stream');
-  if (form.elements.sha256.value) request.setRequestHeader('X-OTA-SHA256', form.elements.sha256.value);
-  request.upload.onprogress = event => {
-    if (event.lengthComputable) progress.value = event.loaded * 100 / event.total;
-  };
-  request.upload.onload = () => { status.textContent = 'File sent; waiting for device verification...'; };
-  request.onload = () => {
-    let result;
-    try { result = JSON.parse(request.responseText); }
-    catch (err) { status.textContent = 'Invalid response from device'; return; }
-    status.textContent = request.status === 200 ? 'Update verified; device is restarting.' :
-      'Update failed: ' + (result.error || request.status);
-  };
-  request.onerror = () => { status.textContent = 'Upload failed: device unavailable'; };
-  request.onloadend = () => { button.disabled = false; };
-  request.send(form.elements.firmware.files[0]);
+const percent = document.getElementById('percent');
+const fileName = document.getElementById('file-name');
+const fileSize = document.getElementById('file-size');
+const steps = document.querySelectorAll('.steps span');
+
+let updating = false;
+let restarting = false;
+
+function setStatus(message, type = '') {
+    status.textContent = message;
+    status.className = 'status' + (type ? ' ' + type : '');
+}
+
+function setProgress(value) {
+    progress.value = value;
+    percent.textContent = Math.floor(value) + '%';
+}
+
+function setStage(stage) {
+    steps.forEach((step, index) => {
+        step.className =
+            index < stage ? 'done' :
+            index === stage ? 'active' : '';
+    });
+}
+
+function setLocked(locked) {
+    updating = locked;
+    firmware.disabled = locked;
+    sha256.disabled = locked;
+    button.disabled = locked || !firmware.files.length;
+}
+
+firmware.addEventListener('change', () => {
+    const file = firmware.files[0];
+
+    setProgress(0);
+    setStage(0);
+
+    if (!file) {
+        fileName.textContent = 'Select firmware file';
+        fileSize.textContent = 'Supported format: .bin';
+        button.disabled = true;
+        setStatus('Ready for firmware update');
+        return;
+    }
+
+    if (!/\.bin$/i.test(file.name) || file.size === 0) {
+        firmware.value = '';
+        fileName.textContent = 'Select firmware file';
+        fileSize.textContent = 'Supported format: .bin';
+        button.disabled = true;
+        setStatus('Invalid firmware file.', 'error');
+        return;
+    }
+
+    fileName.textContent = file.name;
+    fileSize.textContent =
+        (file.size / 1048576).toFixed(2) + ' MiB';
+
+    button.disabled = false;
+    setStatus('Firmware selected. Ready to upload.');
 });
-</script></body></html>
+
+window.addEventListener('beforeunload', event => {
+    if (updating && !restarting) {
+        event.preventDefault();
+        event.returnValue = '';
+    }
+});
+
+document.getElementById('home').addEventListener('click', event => {
+    if (updating) {
+        event.preventDefault();
+    }
+});
+
+form.addEventListener('submit', event => {
+    event.preventDefault();
+
+    if (updating || restarting) return;
+
+    const file = firmware.files[0];
+    const checksum = sha256.value.trim();
+
+    if (!file || !/\.bin$/i.test(file.name) || !file.size) {
+        setStatus('Please select a valid BIN file.', 'error');
+        return;
+    }
+
+    if (checksum && !/^[0-9a-fA-F]{64}$/.test(checksum)) {
+        setStatus('Invalid SHA-256 checksum.', 'error');
+        return;
+    }
+
+    if (!confirm(
+        'Update firmware using:\n' + file.name +
+        '\n\nDo not disconnect power during the update.'
+    )) {
+        return;
+    }
+
+    const request = new XMLHttpRequest();
+    let fileSent = false;
+
+    setLocked(true);
+    setProgress(0);
+    setStage(1);
+
+    button.textContent = 'Updating...';
+    setStatus('Uploading firmware...');
+
+    request.open('POST', '/ota/upload');
+
+    request.setRequestHeader(
+        'Content-Type',
+        'application/octet-stream'
+    );
+
+    if (checksum) {
+        request.setRequestHeader(
+            'X-OTA-SHA256',
+            checksum
+        );
+    }
+
+    request.upload.onprogress = event => {
+        if (event.lengthComputable) {
+            setProgress(event.loaded * 100 / event.total);
+        }
+    };
+
+    request.upload.onload = () => {
+        fileSent = true;
+        setProgress(100);
+        setStage(2);
+        setStatus(
+            'File sent. Waiting for device verification...'
+        );
+    };
+
+    request.onload = () => {
+        let result;
+
+        try {
+            result = JSON.parse(request.responseText);
+        } catch (error) {
+            setStatus(
+                'Invalid device response. Update result unknown.',
+                'warning'
+            );
+            return;
+        }
+
+        if (request.status === 200) {
+            restarting = true;
+            setProgress(100);
+            setStage(3);
+            setStatus(
+                'Update verified. Device is restarting.',
+                'success'
+            );
+            button.textContent = 'Restarting...';
+        } else {
+            setStatus(
+                'Update failed: ' +
+                ((result && result.error) || request.status),
+                'error'
+            );
+        }
+    };
+
+    request.onerror = () => {
+        if (fileSent) {
+            setStatus(
+                'Connection lost after upload. ' +
+                'Check device status before retrying.',
+                'warning'
+            );
+        } else {
+            setStatus(
+                'Upload failed: device unavailable.',
+                'error'
+            );
+        }
+    };
+
+    request.onabort = () => {
+        setStatus(
+            'Upload interrupted. Check device status.',
+            'warning'
+        );
+    };
+
+    request.ontimeout = () => {
+        setStatus(
+            'Request timed out. Check device status.',
+            'warning'
+        );
+    };
+
+    request.onloadend = () => {
+        if (restarting) {
+            updating = false;
+            button.disabled = true;
+        } else {
+            setLocked(false);
+            button.textContent = 'Upload and Update';
+        }
+    };
+
+    request.send(file);
+});
+</script>
+
+</body>
+</html>
+
 
