@@ -9,10 +9,15 @@ import time
 _lock = _thread.allocate_lock()
 _next = 0
 _batches = {}
-_LIMIT = 16
+_LIMIT = 128
+_PAYLOAD_MAX = 134400
 (CLEAR, TEXT, RECT, CIRCLE, BRIGHTNESS, SCREEN, SHOW_SCREEN, POSITION,
- SET_TEXT, HIDE, SHOW, DELETE, RELEASE, ANIMATE_X, IMAGE, SIZE, RADIUS, COLOR, OPACITY, ANIMATE, CANCEL) = range(21)
-_PROPERTIES = ("x", "y", "width", "height", "opacity")
+ SET_TEXT, HIDE, SHOW, DELETE, RELEASE, ANIMATE_X, IMAGE, SIZE, RADIUS, COLOR, OPACITY, ANIMATE, CANCEL, ARC, LINE, CANVAS, CONTAINER, ELLIPSE, STYLE, PAUSE, RESUME, POINTS) = range(30)
+_PROPERTIES = ("x", "y", "width", "height", "opacity", "center_x", "center_y",
+               "rotation", "scale_x", "scale_y", "radius", "shadow_width",
+               "start_angle", "end_angle", "shadow_opacity", "red", "green", "blue",
+               "centered_width", "centered_height")
+_COLOR_PARTS = _PROPERTIES[15:18]
 _EASING = ("linear", "ease_in", "ease_out", "ease_in_out")
 
 
@@ -34,7 +39,7 @@ def _exit_app(owner):
             _send(RELEASE, owner=owner)
             return
         except OSError as exc:
-            if exc.args[0] != errno.EAGAIN:
+            if exc.args[0] not in (errno.EAGAIN, errno.ENOMEM):
                 return
             time.sleep_ms(5)
 
@@ -56,14 +61,15 @@ def _send(op, handle=0, parent=0, x=0, y=0, width=0, height=0, color=0,
     if op == IMAGE:
         if not (0 < width <= 240 and 0 < height <= 280 and len(pixels) == 2 * width * height):
             raise ValueError("expected tightly packed little-endian RGB565 pixels")
-        packet += bytes(pixels)
+    packet += bytes(pixels)
     if current is None:
         _display.submit(packet)
     else:
-        if current.count >= _LIMIT or len(current.data) + len(packet) > 140 * _LIMIT + 240 * 280 * 2:
-            raise ValueError("display batch is full")
+        if current.count >= _LIMIT or current.payload + len(pixels) > _PAYLOAD_MAX:
+            raise OverflowError("display batch exceeds command or byte capacity")
         current.data.extend(packet)
         current.count += 1
+        current.payload += len(pixels)
         current.failed = False
 
 
@@ -74,6 +80,7 @@ class batch:
             raise RuntimeError("nested display batch")
         self.data = bytearray()
         self.count = 0
+        self.payload = 0
         self.failed = False
         _batches[thread] = self
         return self
@@ -84,6 +91,95 @@ class batch:
             raise ValueError("display batch discarded")
         if kind is None and self.data:
             _display.submit(self.data)
+
+
+def _opacity(value):
+    if not 0 <= value <= 255:
+        raise ValueError("opacity must be 0..255")
+    return value
+
+
+def _scale(value):
+    if not 0 < value <= 16:
+        raise ValueError("scale must be in (0, 16]")
+    return max(1, round(value * 256))
+
+
+class _batch_if_needed(batch):
+    def __enter__(self):
+        self.nested = _thread.get_ident() in _batches
+        if not self.nested:
+            super().__enter__()
+
+    def __exit__(self, kind, value, tb):
+        if not self.nested:
+            super().__exit__(kind, value, tb)
+        elif kind is not None:
+            _batches[_thread.get_ident()].failed = True
+
+
+def _play(specs, offset=0):
+    with _batch_if_needed():
+        for obj, prop, to, duration, delay, repeat, reverse, easing, gap in specs:
+            if not (1 <= duration <= 32767 and 0 <= delay <= 32767 and -1 <= repeat <= 65535
+                    and 0 <= gap <= 0x3fffffff and 0 <= offset < 0x3fff8000):
+                raise ValueError("animation timing out of range")
+            if prop.startswith("scale_"):
+                to = _scale(to)
+            elif prop == "rotation":
+                to = int(to * 10)
+            elif prop in ("start_angle", "end_angle"):
+                if not isinstance(obj, Arc) or not 0 <= to <= 360:
+                    raise ValueError("angle animation requires an Arc and 0..360 degrees")
+            elif prop in ("opacity", "shadow_opacity"):
+                to = _opacity(to)
+            elif prop in ("width", "height", "centered_width", "centered_height", "radius", "shadow_width"):
+                if not 0 <= to <= 32767:
+                    raise ValueError("dimension out of range")
+            if not -32768 <= to <= 32767 and prop != "color":
+                raise ValueError("animated value out of range")
+            if prop == "color":
+                if not 0 <= to <= 0xffffff:
+                    raise ValueError("invalid RGB color")
+                values = zip(_COLOR_PARTS, (to >> 16, (to >> 8) & 255, to & 255))
+            else:
+                values = ((prop, to),)
+            for channel, target in values:
+                _send(ANIMATE, obj._id, 2 * offset + int(bool(reverse)), x=target,
+                      y=_PROPERTIES.index(channel), width=duration, height=delay,
+                      color=repeat, font=_EASING.index(easing), repeat_delay=gap, owner=obj._owner)
+
+
+class AnimationGroup:
+    def __init__(self):
+        self._specs = []
+
+    def add(self, obj, prop, to, duration_ms=500, delay_ms=0, repeat=0,
+            reverse=False, easing="linear", repeat_delay_ms=0):
+        self._specs.append((obj, prop, to, duration_ms, delay_ms, repeat, reverse, easing, repeat_delay_ms))
+        return self
+
+    def start(self):
+        _play(self._specs)
+
+
+class AnimationSequence:
+    def __init__(self, *groups):
+        self._groups = groups
+
+    def start(self):
+        offset = 0
+        with _batch_if_needed():
+            for index, group in enumerate(self._groups):
+                _play(group._specs, offset)
+                if index + 1 == len(self._groups):
+                    break
+                duration = 0
+                for _, _, _, ms, delay, repeat, reverse, _, gap in group._specs:
+                    if repeat < 0:
+                        raise ValueError("only the last stage can repeat indefinitely")
+                    duration = max(duration, delay + ms * (1 + bool(reverse)) * (1 + repeat) + gap * repeat)
+                offset += duration
 
 
 class _Object:
@@ -101,16 +197,88 @@ class _Object:
         _send(RADIUS, self._id, width=radius, owner=self._owner)
 
     def set_opacity(self, opacity):
-        _send(OPACITY, self._id, x=opacity, owner=self._owner)
+        _send(OPACITY, self._id, x=_opacity(opacity), owner=self._owner)
+
+    def _style(self, operation, **options):
+        _send(STYLE, self._id, font=operation, owner=self._owner, **options)
+
+    def _state(self):
+        return _display.object_state(self._owner, self._id)
+
+    def get_position(self):
+        return self._state()[:2]
+
+    def get_size(self):
+        return self._state()[2:4]
+
+    def set_center(self, x, y):
+        self._style(0, x=x, y=y)
+
+    def set_rotation(self, degrees):
+        self._style(1, x=int(degrees * 10))
+
+    def set_scale(self, x, y=None):
+        self._style(2, x=_scale(x), y=_scale(x if y is None else y))
+
+    def set_pivot(self, x, y):
+        self._style(3, x=x, y=y)
+
+    def set_border(self, width, color, opacity=255):
+        self._style(4, width=width, color=color, x=_opacity(opacity))
+
+    def set_shadow(self, width, color=0, opacity=255, spread=0, x=0, y=0):
+        self._style(5, width=width, height=spread, color=color, x=x, y=y,
+                    repeat_delay=_opacity(opacity))
+
+    def set_glow(self, width, color, opacity=128, spread=0):
+        self.set_shadow(width, color, opacity, spread)
+
+    def set_gradient(self, start, end, vertical=True):
+        if not 0 <= start <= 0xffffff:
+            raise ValueError("invalid gradient color")
+        self._style(6, x=start, color=end, y=int(bool(vertical)))
+
+    def set_visible(self, visible):
+        if visible:
+            self.show()
+        else:
+            self.hide()
+
+    def set_z_index(self, index):
+        self._style(7, y=index)
+
+    def move_foreground(self):
+        self.set_z_index(-1)
+
+    def move_background(self):
+        self.set_z_index(0)
 
     def animate(self, prop, to, duration_ms=500, delay_ms=0, repeat=0,
                 reverse=False, easing="linear", repeat_delay_ms=0):
-        _send(ANIMATE, self._id, int(bool(reverse)), x=to, y=_PROPERTIES.index(prop),
-              width=duration_ms, height=delay_ms, color=repeat, font=_EASING.index(easing),
-              repeat_delay=repeat_delay_ms, owner=self._owner)
+        spec = (self, prop, to, duration_ms, delay_ms, repeat, reverse, easing, repeat_delay_ms)
+        _play((spec,))
+
+    def _control(self, op, prop):
+        if prop == "color":
+            with _batch_if_needed():
+                for part in _COLOR_PARTS:
+                    self._control(op, part)
+        else:
+            _send(op, self._id, y=-1 if prop is None else _PROPERTIES.index(prop), owner=self._owner)
 
     def cancel_animation(self, prop=None):
-        _send(CANCEL, self._id, y=-1 if prop is None else _PROPERTIES.index(prop), owner=self._owner)
+        self._control(CANCEL, prop)
+
+    def pause_animation(self, prop=None):
+        self._control(PAUSE, prop)
+
+    def resume_animation(self, prop=None):
+        self._control(RESUME, prop)
+
+    def get_animation_state(self, prop):
+        _, _, _, _, running, paused = self._state()
+        mask = sum(1 << _PROPERTIES.index(p) for p in (_COLOR_PARTS if prop == "color" else (prop,)))
+        return "paused" if paused & mask else "running" if running & mask else "idle"
 
     def set_position(self, x, y):
         _send(POSITION, self._id, x=x, y=y, owner=self._owner)
@@ -129,7 +297,9 @@ class _Object:
 
 
 class Label(_Object):
-    def __init__(self, text, x=0, y=0, color=0xffffff, font_size=14, _parent=0, _owner=None):
+    def __init__(self, text, x=0, y=0, color=0xffffff, font_size=14, _parent=0, _owner=None, *, parent=None):
+        if parent is not None:
+            _parent, _owner = parent._id, parent._owner
         super().__init__(_owner)
         _send(TEXT, self._id, _parent, x, y, color=color, font=font_size, text=text, owner=self._owner)
 
@@ -139,21 +309,120 @@ class Label(_Object):
 
 
 class Rect(_Object):
-    def __init__(self, x, y, width, height, color, _parent=0, _owner=None):
+    def __init__(self, x, y, width, height, color, _parent=0, _owner=None, *, parent=None):
+        if parent is not None:
+            _parent, _owner = parent._id, parent._owner
         super().__init__(_owner)
         _send(RECT, self._id, _parent, x, y, width, height, color, owner=self._owner)
 
 
 class Circle(_Object):
-    def __init__(self, x, y, radius, color, _parent=0, _owner=None):
+    def __init__(self, x, y, radius, color, _parent=0, _owner=None, *, parent=None):
+        if parent is not None:
+            _parent, _owner = parent._id, parent._owner
         super().__init__(_owner)
         _send(CIRCLE, self._id, _parent, x-radius, y-radius, radius*2, radius*2, color, owner=self._owner)
 
 
 class Image(_Object):
-    def __init__(self, pixels, width, height, x=0, y=0, _parent=0, _owner=None):
+    def __init__(self, pixels, width, height, x=0, y=0, _parent=0, _owner=None, *, parent=None):
+        if parent is not None:
+            _parent, _owner = parent._id, parent._owner
         super().__init__(_owner)
         _send(IMAGE, self._id, _parent, x, y, width, height, pixels=pixels, owner=self._owner)
+
+
+class Arc(_Object):
+    def __init__(self, x, y, size, start=0, end=90, color=0xffffff, thickness=4, parent=None):
+        super().__init__(None if parent is None else parent._owner)
+        with _batch_if_needed():
+            _send(ARC, self._id, 0 if parent is None else parent._id, x, y, size, size,
+                  color=color, font=thickness, owner=self._owner)
+            self.set_angles(start, end)
+
+    def set_angles(self, start, end):
+        if not (0 <= start <= 360 and 0 <= end <= 360):
+            raise ValueError("arc angles must be 0..360")
+        self._style(8, x=start, y=end)
+
+    def set_sweep_rotation(self, degrees):
+        self._style(10, x=int(degrees) % 360)
+
+
+class Line(_Object):
+    def __init__(self, points, x=0, y=0, color=0xffffff, thickness=2, parent=None):
+        super().__init__(None if parent is None else parent._owner)
+        if not 1 <= thickness <= 64:
+            raise ValueError("thickness must be 1..64")
+        self._points(LINE, points, x, y, 0 if parent is None else parent._id, color, thickness)
+
+    def _points(self, op, points, x=0, y=0, parent=0, color=0, thickness=0):
+        points = tuple(points)
+        if not 2 <= len(points) <= 128:
+            raise ValueError("expected 2..128 points")
+        if any(not (0 <= a <= 2047 and 0 <= b <= 2047) for a, b in points):
+            raise ValueError("point coordinates must be 0..2047")
+        data = b"".join(struct.pack("<hh", a, b) for a, b in points)
+        _send(op, self._id, parent, x, y, max(a for a, b in points) + 1, max(b for a, b in points) + 1,
+              color, font=len(points), repeat_delay=thickness, pixels=data, owner=self._owner)
+
+    def set_points(self, points):
+        self._points(POINTS, points)
+
+
+class Path(Line):
+    """Open path of straight segments."""
+
+
+class Polygon(Line):
+    """Closed outline of straight segments."""
+    def __init__(self, points, **options):
+        super().__init__(self._closed(points), **options)
+
+    def set_points(self, points):
+        super().set_points(self._closed(points))
+
+    @staticmethod
+    def _closed(points):
+        points = tuple(points)
+        if len(points) < 3:
+            raise ValueError("polygon needs at least three vertices")
+        return points + (points[0],)
+
+
+class Canvas(_Object):
+    def __init__(self, width, height, x=0, y=0, color=0, parent=None):
+        super().__init__(None if parent is None else parent._owner)
+        _send(CANVAS, self._id, 0 if parent is None else parent._id, x, y, width, height,
+              color=color, owner=self._owner)
+
+    def fill(self, color):
+        self._style(9, color=color)
+
+    def set_pixel(self, x, y, color):
+        self._style(11, x=x, y=y, color=color)
+
+
+class Ellipse(_Object):
+    def __init__(self, x, y, width, height, color, parent=None):
+        super().__init__(None if parent is None else parent._owner)
+        if not width or not height:
+            raise ValueError("ellipse requires nonzero dimensions")
+        _send(ELLIPSE, self._id, 0 if parent is None else parent._id, x, y, width, height,
+              color=color, owner=self._owner)
+
+
+class Container(_Object):
+    def __init__(self, x, y, width, height, color=0, parent=None):
+        super().__init__(None if parent is None else parent._owner)
+        _send(CONTAINER, self._id, 0 if parent is None else parent._id, x, y, width, height,
+              color=color, owner=self._owner)
+
+    def rect(self, x, y, width, height, color):
+        return Rect(x, y, width, height, color, self._id, self._owner)
+
+    def text(self, text, x=0, y=0, color=0xffffff, font_size=14):
+        return Label(text, x, y, color, font_size, self._id, self._owner)
 
 
 class Screen:
@@ -221,10 +490,21 @@ def get_info():
                 queue_depth=8, max_batch=_LIMIT, max_objects=96)
 
 
+def get_limits():
+    return dict(max_batch=_LIMIT, max_payload=_PAYLOAD_MAX, queue_depth=8, max_objects=96, max_points=128)
+
+
 def get_stats():
     s = _display.state()
     return dict(ready=s[0], submitted=s[1], processed=s[2], queue_full=s[3],
-                errors=s[4], dma_errors=s[5])
+                errors=s[4], dma_errors=s[5], objects=s[7], animations=s[8],
+                queue_used=s[9], queue_peak=s[10], fps=s[11], flush_us=s[12])
+
+
+def get_memory_info():
+    internal, psram, dma_largest = _display.memory()
+    return dict(internal_free=internal, psram_free=psram, dma_largest=dma_largest,
+                display_dma_buffers=11520)
 
 
 def get_last_error():

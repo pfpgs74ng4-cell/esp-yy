@@ -136,7 +136,7 @@ screen.delete()
 
 ## `batch()`
 
-`with display.batch():` groups up to 16 commands from the calling thread into
+`with display.batch():` groups up to 128 commands from the calling thread into
 one queue entry. The worker runs the group before its next refresh. Admission
 is atomic: either the whole group is admitted or none of it is. Nested batches
 are not allowed.
@@ -150,10 +150,10 @@ with display.batch():
 
 Instructions:
 
-- A batch holds at most 16 commands and 134,400 additional pixel bytes.
+- A batch holds at most 128 commands and 134,400 additional payload bytes.
 - Execution errors are reported asynchronously through `get_last_error()` and
   the error counter; they do not roll back earlier operations.
-- A full batch raises `ValueError`. Syncing inside an open batch raises
+- A full batch raises `OverflowError`. Syncing inside an open batch raises
   `RuntimeError`.
 
 ## Errors and limits
@@ -178,6 +178,88 @@ visible. Child threads may use proxies passed by the owning application. New
 top-level objects made by unmanaged threads belong to the shared runtime and
 require explicit deletion or a soft reset. See
 [DISPLAY.md § Ownership and memory](../DISPLAY.md#ownership-and-memory).
+
+## Extended graphics and style
+
+Object coordinates are pixels relative to the parent. New constructors accept
+`parent=None` (shared home), an explicit Screen or a Container. Colors are RGB888
+integers. Commands return `None` unless specified. A constructor returns a proxy
+immediately. Use `display.sync()` before reading the first geometry snapshot.
+
+| Constructor or method | Behavior |
+|---|---|
+| `Ellipse(x, y, width, height, color, parent=None)` | A filled native circle scaled on both axes |
+| `Arc(x, y, size, start=0, end=90, color=0xffffff, thickness=4, parent=None)` | Native arc. Angles are 0?360 degrees, thickness 1?64 pixels |
+| `arc.set_angles(start, end)`, `arc.set_sweep_rotation(degrees)` | Update the indicator sweep or rotate its origin |
+| `Line(points, x=0, y=0, color=0xffffff, thickness=2, parent=None)` | 2?128 local point pairs, 0?2047 pixels, thickness 1?64 |
+| `Path(points, **options)`, `Polygon(points, **options)` | Open straight segments and closed outlines. Polygon accepts 3?127 vertices |
+| `line.set_points(points)` | Replace the copied point data on the existing object |
+| `Canvas(width, height, x=0, y=0, color=0, parent=None)` | RGB565 framebuffer up to 240 ? 280. Use `fill(color)` or `set_pixel(x,y,color)` |
+| `Container(x, y, width, height, color=0, parent=None)` | Clipping parent with background. Includes `rect(...)` and `text(...)` |
+| `get_position()`, `get_size()` | Return a pair from the last published Worker snapshot. Unknown, pending or deleted handles raise `ValueError` |
+| `set_center(x,y)`, `set_visible(bool)` | Set center position or visibility |
+| `set_rotation(degrees)`, `set_scale(x,y=None)`, `set_pivot(x,y)` | LVGL transforms. Scale accepts a factor between 0 (exclusive) and 16, and pivot is object-relative |
+| `set_border(width,color,opacity=255)` | Set the object's border |
+| `set_shadow(width,color=0,opacity=255,spread=0,x=0,y=0)`, `set_glow(width,color,opacity=128,spread=0)` | Shadow or centered glow |
+| `set_gradient(start,end,vertical=True)` | Two-color background gradient. An opaque image or canvas can cover its background |
+| `set_z_index(index)`, `move_foreground()`, `move_background()` | Reorder within the same parent. Negative indices count from the end |
+
+Existing Rect, Circle, Label, Image and Screen constructors remain available.
+Size changes on a Line or Canvas change the viewport. They keep the point
+coordinates and canvas storage dimensions. Use a transform to scale the content.
+Round clipping and other wrapper styles affect the object's bounding box rather
+than the underlying point data. Polygon fill and B?zier/SVG path parsing are
+outside this interface. Use Canvas for pre-rasterized artwork.
+
+## Extended animation controls
+
+In addition to the existing property names, `animate()` accepts
+`center_x`, `center_y`, `centered_width`, `centered_height`, `rotation`
+(degrees), `scale_x`, `scale_y` (factors), `color` (RGB888), `radius`,
+`shadow_width`, `shadow_opacity`, `start_angle` and `end_angle`.
+Angle animations require Arc and other objects raise `ValueError`.
+Centered dimensions preserve the current center on their axis while resizing.
+Avoid running overlapping setters on the same geometry (such as height and
+centered_height together).
+
+`pause_animation(prop=None)`, `resume_animation(prop=None)` and
+`cancel_animation(prop=None)` submit controls for a property or all properties.
+`get_animation_state(prop)` returns `"idle"`, `"running"` or `"paused"` as of
+the last Worker snapshot. Pending delayed tracks count as running. Pausing
+preserves the Worker-side clock for the active track. Group stages use their
+declared time offsets, so pausing an individual track does not retime later
+stages. A group or sequence is admitted in one batch.
+
+```python
+eye.set_radius(12)
+blink = display.AnimationGroup().add(eye, "centered_height", 4, 120, reverse=True)
+glow = display.AnimationGroup().add(eye, "shadow_opacity", 45, 500, reverse=True)
+display.AnimationSequence(blink, glow).start()
+```
+
+`AnimationGroup.add(obj, prop, to, duration_ms=500, delay_ms=0, repeat=0,
+reverse=False, easing="linear", repeat_delay_ms=0)` returns the group for
+chaining. `start()` submits all tracks. `AnimationSequence(*groups).start()`
+places each group after the longest declared track in the preceding group.
+Only the final group may repeat indefinitely.
+
+## Diagnostics and verification
+
+`get_limits()` returns the batch, payload, queue, object and point limits.
+`get_stats()` retains the existing counters and adds live objects and
+animations, queue occupancy and peak, completed refreshes per second and
+last partial flush latency in microseconds. `get_memory_info()` reports
+system-wide free internal and PSRAM bytes, largest internal DMA block and
+fixed display DMA buffer bytes. The memory figures include the rest of the
+firmware. Large queue packets and image/canvas buffers prefer PSRAM, with an
+internal-heap fallback. DMA draw buffers remain internal.
+
+Run `graphics_demo.py`, `animation_demo.py`, `batch_stress_test.py`,
+`memory_stress_test.py`, `multi_app_display_test.py` and
+`living_core_demo.py` from the examples directory on a development board.
+For app failure cleanup, upload a second copy of the multi-app example with
+`fail` in the filename, then run both copies under App Manager and compare
+object and animation counts after both exit.
 
 ## See also
 

@@ -1,5 +1,6 @@
 #include "panel.h"
 #include "service.h"
+#include "esp_timer.h"
 #include <stdlib.h>
 #include "driver/ledc.h"
 #include "driver/spi_master.h"
@@ -25,7 +26,8 @@ static SemaphoreHandle_t dma_done;
 static esp_lcd_panel_io_handle_t io_handle;
 static bool bus_owned;
 static bool backlight_owned;
-static bool pending;
+static bool pending, last_flush;
+static int64_t flush_started;
 
 static bool on_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *event, void *ctx) {
     BaseType_t wake = pdFALSE;
@@ -34,6 +36,8 @@ static bool on_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t 
 }
 
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
+    last_flush = lv_display_flush_is_last(display);
+    flush_started = esp_timer_get_time();
     esp_err_t result = esp_lcd_panel_draw_bitmap(panel, area->x1, area->y1,
         area->x2 + 1, area->y2 + 1, pixels);
     if (result != ESP_OK) yy_dma_failed("LCD DMA submission failed");
@@ -44,6 +48,7 @@ static void wait_flush(lv_display_t *display) {
     if (pending) {
         if (xSemaphoreTake(dma_done, pdMS_TO_TICKS(1000)) != pdTRUE)
             yy_dma_failed("LCD DMA completion timeout");
+        yy_display_flush_sample(esp_timer_get_time() - flush_started, last_flush);
         pending = false;
     }
 }

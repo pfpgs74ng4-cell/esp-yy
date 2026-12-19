@@ -19,12 +19,12 @@ void yy_lv_assert_failed(void);
 #define LV_USE_THEME_DEFAULT 0
 #define LV_USE_THEME_SIMPLE 0
 #define LV_USE_ANIMIMG 0
-#define LV_USE_ARC 0
+#define LV_USE_ARC 1
 #define LV_USE_BAR 0
 #define LV_USE_BUTTON 0
 #define LV_USE_BUTTONMATRIX 0
 #define LV_USE_CALENDAR 0
-#define LV_USE_CANVAS 0
+#define LV_USE_CANVAS 1
 #define LV_USE_CHART 0
 #define LV_USE_CHECKBOX 0
 #define LV_USE_DROPDOWN 0
@@ -32,7 +32,7 @@ void yy_lv_assert_failed(void);
 #define LV_USE_IMAGEBUTTON 0
 #define LV_USE_KEYBOARD 0
 #define LV_USE_LED 0
-#define LV_USE_LINE 0
+#define LV_USE_LINE 1
 #define LV_USE_LIST 0
 #define LV_USE_LOTTIE 0
 #define LV_USE_MENU 0
