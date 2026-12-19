@@ -47,11 +47,11 @@ initial testing so the startup application is preserved.
 | `get_last_error()` | Most recent asynchronous error string |
 | `sync(timeout_ms=1000)` | Wait until previously admitted commands are processed |
 
-`get_info()` returns:
+`get_info()` reports the logical geometry, RGB565 asset format and limits from the native display configuration. Use its width and height for portable layouts. Here is the result for the current board.
 
 ```python
 {"width": 240, "height": 280, "format": "RGB565",
- "fonts": (14, 24), "queue_depth": 8, "max_batch": 16, "max_objects": 96}
+ "fonts": (14, 24), "queue_depth": 8, "max_batch": 128, "max_objects": 96}
 ```
 
 `get_stats()` returns:
@@ -194,7 +194,7 @@ immediately. Use `display.sync()` before reading the first geometry snapshot.
 | `Line(points, x=0, y=0, color=0xffffff, thickness=2, parent=None)` | 2?128 local point pairs, 0?2047 pixels, thickness 1?64 |
 | `Path(points, **options)`, `Polygon(points, **options)` | Open straight segments and closed outlines. Polygon accepts 3?127 vertices |
 | `line.set_points(points)` | Replace the copied point data on the existing object |
-| `Canvas(width, height, x=0, y=0, color=0, parent=None)` | RGB565 framebuffer up to 240 ? 280. Use `fill(color)` or `set_pixel(x,y,color)` |
+| `Canvas(width, height, x=0, y=0, color=0, parent=None)` | RGB565 framebuffer up to the logical display dimensions. Use `fill(color)` or `set_pixel(x,y,color)` |
 | `Container(x, y, width, height, color=0, parent=None)` | Clipping parent with background. Includes `rect(...)` and `text(...)` |
 | `get_position()`, `get_size()` | Return a pair from the last published Worker snapshot. Unknown, pending or deleted handles raise `ValueError` |
 | `set_center(x,y)`, `set_visible(bool)` | Set center position or visibility |

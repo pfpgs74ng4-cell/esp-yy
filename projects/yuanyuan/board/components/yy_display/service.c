@@ -436,7 +436,7 @@ static void apply(const yy_command_t *c, const uint8_t *pixels) {
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_pos(obj, c->x, c->y);
         } else if (c->op == YY_IMAGE) {
-            size_t bytes = c->width * c->height * 2;
+            size_t bytes = (size_t)c->width * c->height * YY_ASSET_BYTES_PER_PIXEL;
             lv_image_dsc_t *img = allocate_pixels(sizeof(*img) + bytes);
             if (!img) { drop(slots + i); error("image allocation failed"); return; }
             memset(img, 0, sizeof(*img));
@@ -444,7 +444,7 @@ static void apply(const yy_command_t *c, const uint8_t *pixels) {
             img->header.cf = LV_COLOR_FORMAT_RGB565;
             img->header.w = c->width;
             img->header.h = c->height;
-            img->header.stride = 2 * c->width;
+            img->header.stride = c->width * YY_ASSET_BYTES_PER_PIXEL;
             img->data_size = bytes;
             img->data = (uint8_t *)(img + 1);
             memcpy(img + 1, pixels, bytes);
@@ -592,7 +592,7 @@ static void worker(void *unused) {
                 memcpy(&cmd, cursor, sizeof(cmd));
                 cursor += sizeof(cmd);
                 apply(&cmd, cursor);
-                if (cmd.op == YY_IMAGE) cursor += cmd.width * cmd.height * 2;
+                if (cmd.op == YY_IMAGE) cursor += (size_t)cmd.width * cmd.height * YY_ASSET_BYTES_PER_PIXEL;
                 if (cmd.op == YY_LINE || cmd.op == YY_POINTS) cursor += cmd.font * 4;
             }
         }

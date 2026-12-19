@@ -9,8 +9,8 @@ import time
 _lock = _thread.allocate_lock()
 _next = 0
 _batches = {}
-_LIMIT = 128
-_PAYLOAD_MAX = 134400
+(_WIDTH, _HEIGHT, _FORMAT, _ASSET_BYTES_PER_PIXEL, _LIMIT, _PAYLOAD_MAX,
+ _QUEUE_DEPTH, _MAX_OBJECTS, _MAX_POINTS, _DMA_BUFFER_BYTES) = _display.capabilities()
 (CLEAR, TEXT, RECT, CIRCLE, BRIGHTNESS, SCREEN, SHOW_SCREEN, POSITION,
  SET_TEXT, HIDE, SHOW, DELETE, RELEASE, ANIMATE_X, IMAGE, SIZE, RADIUS, COLOR, OPACITY, ANIMATE, CANCEL, ARC, LINE, CANVAS, CONTAINER, ELLIPSE, STYLE, PAUSE, RESUME, POINTS) = range(30)
 _PROPERTIES = ("x", "y", "width", "height", "opacity", "center_x", "center_y",
@@ -58,8 +58,10 @@ def _send(op, handle=0, parent=0, x=0, y=0, width=0, height=0, color=0,
         raise ValueError("invalid font or color")
     packet = struct.pack("<11i96s", op, _app_manager._current_app() if owner is None else owner,
                          handle, parent, x, y, width, height, color, font, repeat_delay, data)
-    if op == IMAGE:
-        if not (0 < width <= 240 and 0 < height <= 280 and len(pixels) == 2 * width * height):
+    if op in (IMAGE, CANVAS):
+        if not (0 < width <= _WIDTH and 0 < height <= _HEIGHT):
+            raise ValueError("image or canvas dimensions exceed the display bounds")
+        if op == IMAGE and len(pixels) != _ASSET_BYTES_PER_PIXEL * width * height:
             raise ValueError("expected tightly packed little-endian RGB565 pixels")
     packet += bytes(pixels)
     if current is None:
@@ -358,8 +360,8 @@ class Line(_Object):
 
     def _points(self, op, points, x=0, y=0, parent=0, color=0, thickness=0):
         points = tuple(points)
-        if not 2 <= len(points) <= 128:
-            raise ValueError("expected 2..128 points")
+        if not 2 <= len(points) <= _MAX_POINTS:
+            raise ValueError("expected 2..%d points" % _MAX_POINTS)
         if any(not (0 <= a <= 2047 and 0 <= b <= 2047) for a, b in points):
             raise ValueError("point coordinates must be 0..2047")
         data = b"".join(struct.pack("<hh", a, b) for a, b in points)
@@ -486,12 +488,13 @@ def is_ready():
 
 
 def get_info():
-    return dict(width=240, height=280, format="RGB565", fonts=(14, 24),
-                queue_depth=8, max_batch=_LIMIT, max_objects=96)
+    return dict(width=_WIDTH, height=_HEIGHT, format=_FORMAT, fonts=(14, 24),
+                queue_depth=_QUEUE_DEPTH, max_batch=_LIMIT, max_objects=_MAX_OBJECTS)
 
 
 def get_limits():
-    return dict(max_batch=_LIMIT, max_payload=_PAYLOAD_MAX, queue_depth=8, max_objects=96, max_points=128)
+    return dict(max_batch=_LIMIT, max_payload=_PAYLOAD_MAX, queue_depth=_QUEUE_DEPTH,
+                max_objects=_MAX_OBJECTS, max_points=_MAX_POINTS)
 
 
 def get_stats():
@@ -504,7 +507,7 @@ def get_stats():
 def get_memory_info():
     internal, psram, dma_largest = _display.memory()
     return dict(internal_free=internal, psram_free=psram, dma_largest=dma_largest,
-                display_dma_buffers=11520)
+                display_dma_buffers=_DMA_BUFFER_BYTES)
 
 
 def get_last_error():

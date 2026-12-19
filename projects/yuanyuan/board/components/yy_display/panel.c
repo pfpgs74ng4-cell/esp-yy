@@ -60,7 +60,7 @@ esp_err_t yy_backlight(unsigned percent) {
 }
 
 static esp_err_t init(lv_display_t **display) {
-    const size_t bytes = YY_LCD_WIDTH * YY_LCD_LINES * 2;
+    const size_t bytes = YY_LCD_DMA_BUFFER_BYTES;
     ledc_timer_config_t timer = {.speed_mode = LEDC_LOW_SPEED_MODE, .timer_num = LEDC_TIMER_3,
         .duty_resolution = LEDC_TIMER_10_BIT, .freq_hz = 5000, .clk_cfg = LEDC_AUTO_CLK};
     TRY(ledc_timer_config(&timer));

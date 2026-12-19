@@ -36,9 +36,9 @@ static mp_obj_t submit(mp_obj_t data) {
             mp_raise_ValueError(MP_ERROR_TEXT("invalid graphics parameter"));
         size_t bytes = 0;
         if (c.op == YY_IMAGE || c.op == YY_CANVAS) {
-            if (!c.width || !c.height || c.width > 240 || c.height > 280)
+            if (!c.width || !c.height || c.width > YY_LCD_WIDTH || c.height > YY_LCD_HEIGHT)
                 mp_raise_ValueError(MP_ERROR_TEXT("invalid RGB565 dimensions"));
-            if (c.op == YY_IMAGE) bytes = (size_t)c.width * c.height * 2;
+            if (c.op == YY_IMAGE) bytes = (size_t)c.width * c.height * YY_ASSET_BYTES_PER_PIXEL;
         } else if (c.op == YY_LINE || c.op == YY_POINTS) {
             if (c.font < 2 || c.font > YY_POINTS_MAX)
                 mp_raise_ValueError(MP_ERROR_TEXT("invalid point count"));
@@ -92,11 +92,27 @@ static mp_obj_t memory(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(memory_obj, memory);
 
+static mp_obj_t capabilities(void) {
+    const char format[] = "RGB565";
+    mp_obj_t values[] = {
+        MP_OBJ_NEW_SMALL_INT(YY_LCD_WIDTH), MP_OBJ_NEW_SMALL_INT(YY_LCD_HEIGHT),
+        mp_obj_new_str(format, sizeof(format) - 1),
+        MP_OBJ_NEW_SMALL_INT(YY_ASSET_BYTES_PER_PIXEL),
+        MP_OBJ_NEW_SMALL_INT(YY_BATCH_MAX), mp_obj_new_int_from_uint(YY_PAYLOAD_MAX),
+        MP_OBJ_NEW_SMALL_INT(YY_QUEUE_DEPTH), MP_OBJ_NEW_SMALL_INT(YY_OBJECTS),
+        MP_OBJ_NEW_SMALL_INT(YY_POINTS_MAX),
+        mp_obj_new_int_from_uint(YY_LCD_DMA_BUFFER_BYTES * YY_LCD_DMA_BUFFER_COUNT),
+    };
+    return mp_obj_new_tuple(MP_ARRAY_SIZE(values), values);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(capabilities_obj, capabilities);
+
 static const mp_rom_map_elem_t globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__display) },
     { MP_ROM_QSTR(MP_QSTR_submit), MP_ROM_PTR(&submit_obj) },
     { MP_ROM_QSTR(MP_QSTR_object_state), MP_ROM_PTR(&object_state_obj) },
     { MP_ROM_QSTR(MP_QSTR_memory), MP_ROM_PTR(&memory_obj) },
+    { MP_ROM_QSTR(MP_QSTR_capabilities), MP_ROM_PTR(&capabilities_obj) },
     { MP_ROM_QSTR(MP_QSTR_state), MP_ROM_PTR(&state_obj) },
 };
 static MP_DEFINE_CONST_DICT(globals_dict, globals_table);
