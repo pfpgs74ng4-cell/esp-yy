@@ -64,8 +64,9 @@ inside `flash_package/`, so flash and serial logs are written to
 `Ctrl-A`, then `X` to exit.
 
 Each build creates `flash_package/` for serial flashing and `ota_package/`
-for browser updates. Both contain the same application image. Existing packages
-are preserved under `archives/` when replaced.
+for browser updates. Both contain the same application image. The build removes
+both previous packages before compilation and creates new packages after a
+successful build.
 
 To flash from another machine, copy the complete `flash_package/` directory.
 The machine needs Python 3 with `esptool` and access to the serial device; the

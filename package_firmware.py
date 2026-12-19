@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Create flash and OTA packages from one ESP-IDF build."""
-from datetime import datetime
 import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 
 
 ROOT = Path(__file__).resolve().parent
+PACKAGE_NAMES = ("flash_package", "ota_package")
 
 
 def create_packages(build, staging):
@@ -58,37 +60,89 @@ def create_packages(build, staging):
     (flash / "firmware-package.complete").write_text("A/B firmware package\n")
 
 
+def close_package_putty(package):
+    # The packaged serial launcher includes its absolute session log path.
+    env = {**os.environ, "YUANYUAN_PACKAGE_DIR": str(package)}
+    command = r"""
+$separator = [IO.Path]::DirectorySeparatorChar
+$packagePath = $env:YUANYUAN_PACKAGE_DIR.TrimEnd($separator) + $separator
+Get-CimInstance Win32_Process -Filter "Name = 'putty.exe'" | ForEach-Object {
+    if ($_.CommandLine -and $_.CommandLine.IndexOf($packagePath, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        Write-Output "Closing package PuTTY session (PID $($_.ProcessId))."
+        $process = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+        if ($process -and $process.ProcessName -eq 'putty') {
+            $process.Kill()
+            if (-not $process.WaitForExit(5000)) {
+                Write-Warning "PuTTY PID $($_.ProcessId) is still exiting."
+            }
+        }
+    }
+}
+"""
+    try:
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                       env=env, check=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"Could not close package PuTTY automatically: {error}", file=sys.stderr)
+
+
+def remove_package(path):
+    if not os.path.lexists(path):
+        return
+    if path.is_symlink() or path.resolve() != path or not path.is_dir():
+        raise ValueError(f"Expected a package directory directly inside the project: {path}")
+    try:
+        shutil.rmtree(path)
+    except PermissionError:
+        if os.name != "nt":
+            raise
+        close_package_putty(path)
+        deadline = time.monotonic() + 5
+        while path.exists():
+            try:
+                shutil.rmtree(path)
+                return
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.25)
+
+
+def clear_packages():
+    for name in PACKAGE_NAMES:
+        path = ROOT / name
+        try:
+            remove_package(path)
+        except (OSError, ValueError) as error:
+            winerror = getattr(error, "winerror", None)
+            detail = f"WinError {winerror}: {error.filename}" if winerror else str(error)
+            raise SystemExit(
+                f"ERROR: Could not remove {path}. Close programs using the package "
+                f"and leave the package directory in any terminal, then retry. ({detail})"
+            ) from error
+
+
 def publish(staging):
-    names = ("flash_package", "ota_package")
-    archives = ROOT / "archives"
-    archives.mkdir(exist_ok=True)
-    backup = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("packages-%Y%m%d-%H%M%S-"), dir=archives))
-    moved = []
+    for name in PACKAGE_NAMES:
+        if os.path.lexists(ROOT / name):
+            raise RuntimeError(f"Package appeared during the build: {ROOT / name}")
     installed = []
     try:
-        for name in names:
-            target = ROOT / name
-            if os.path.lexists(target):
-                target.rename(backup / name)
-                moved.append(name)
-        for name in names:
+        for name in PACKAGE_NAMES:
             (staging / name).rename(ROOT / name)
             installed.append(name)
     except Exception:
         for name in reversed(installed):
             (ROOT / name).rename(staging / name)
-        for name in reversed(moved):
-            (backup / name).rename(ROOT / name)
         raise
-    if moved:
-        print(f"Previous packages preserved in: {backup}")
-    else:
-        backup.rmdir()
 
 
 def main():
+    if sys.argv[1:] == ["--clear"]:
+        clear_packages()
+        return
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: package_firmware.py BUILD_DIR")
+        raise SystemExit("Usage: package_firmware.py BUILD_DIR | --clear")
     build = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix=".firmware-package.", dir=ROOT) as directory:
         staging = Path(directory)

@@ -46,6 +46,8 @@ if exist "%BUILD_MARKER%" (
     echo ERROR: Could not remove the previous build marker. 1>&2
     exit /b 1
 )
+python.exe "%ESP_DIR%\package_firmware.py" --clear
+if errorlevel 1 exit /b 1
 set "SOURCE_DIR=%ESP_DIR:\=/%/micropython/ports/esp32"
 if exist "%BUILD_DIR%\CMakeCache.txt" (
     findstr /i /l /x /c:"CMAKE_HOME_DIRECTORY:INTERNAL=%SOURCE_DIR%" "%BUILD_DIR%\CMakeCache.txt" >nul

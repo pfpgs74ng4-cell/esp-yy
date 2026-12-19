@@ -29,6 +29,8 @@ if [[ "${1:-build}" == "clean" ]]; then
     fi
     exit 0
 fi
+rm -f -- "${build_marker}"
+python3 "${esp_dir}/package_firmware.py" --clear
 if [[ -f "${build_dir}/CMakeCache.txt" ]] &&
     ! grep -Fxq "CMAKE_HOME_DIRECTORY:INTERNAL=${esp_dir}/micropython/ports/esp32" "${build_dir}/CMakeCache.txt"; then
     echo "ERROR: Build cache belongs to another source directory. Run ./build.sh clean first." >&2

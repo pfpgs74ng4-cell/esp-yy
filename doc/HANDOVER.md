@@ -199,8 +199,9 @@ flash.bat COM3
 Windows and Linux use separate new build caches (`build-yuanyuan-windows-unified/`
 and `build-yuanyuan-linux-unified/`) and toolchains. Both builds create the
 same two package types; their `yuanyuan.bin` files are identical within one build.
-Previous output packages are moved to a unique directory under `archives/`,
-not deleted. Existing legacy caches are not reused or removed. A copied flash
+The build removes both previous packages before compilation and publishes new
+packages after a successful build. Existing legacy caches are not reused or
+removed. A copied flash
 package supports either platform; Windows requires Python with esptool and can
 optionally open PuTTY. When transferring a Windows-generated package to Linux,
 restore executable permissions on the shell scripts if needed. The new Windows
