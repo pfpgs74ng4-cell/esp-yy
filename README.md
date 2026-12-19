@@ -38,7 +38,8 @@ All commands are executed from the repository root. Git, Python 3, and the requi
 ```bash
 ./setup.sh
 ./build.sh
-./flash.sh /dev/ttyUSB0 --confirm-ota-migration
+cd flash_package
+./flash.sh /dev/ttyUSB0
 ```
 
 Setup installs minicom with `apt-get` when available. If a source download is
@@ -49,17 +50,18 @@ interrupted, inspect any partial checkout before retrying setup.
 ```bat
 setup.bat
 build.bat
-flash.bat COM3 --confirm-ota-migration
+cd flash_package
+flash.bat COM3
 ```
 
 Replace the serial port with the actual device port.
 
 The setup scripts automatically download the required SDKs, initialize submodules, and install the development toolchain.
 
-Linux build and flash output is saved in `logs/` beside the invoked script.
-Serial logs are saved in the repository's `logs/`, or in `flash_package/logs/`
-when the package is copied elsewhere. After flashing, minicom opens at 115200
-baud; press `Ctrl-A`, then `X` to exit.
+Build output is saved in the repository's `logs/`. Flashing always runs from
+inside `flash_package/`, so flash and serial logs are written to
+`flash_package/logs/`. After flashing, minicom opens at 115200 baud; press
+`Ctrl-A`, then `X` to exit.
 
 Each build creates `flash_package/` for serial flashing and `ota_package/`
 for browser updates. Both contain the same application image. Existing packages
@@ -71,10 +73,10 @@ full ESP-IDF environment is not required. Linux also needs minicom:
 
 ```bash
 cd flash_package
-./flash.sh /dev/ttyACM0 --confirm-ota-migration
+./flash.sh /dev/ttyACM0
 ```
 
-On Windows, run `flash.bat COM3 --confirm-ota-migration` inside the package.
+On Windows, run `flash.bat COM3` inside the package.
 PuTTY is optional for the serial monitor. If copying from Windows to Linux
 loses executable permissions, run `chmod +x flash.sh serial-monitor.sh` first.
 
@@ -230,8 +232,11 @@ esp-yy/
 ├── manifest.json
 ├── setup.sh / setup.bat
 ├── build.sh / build.bat
-├── flash.sh / flash.bat
 ├── env.sh
+├── scripts/
+│   ├── flash.sh / flash.bat
+│   ├── serial-monitor.sh / serial-monitor.bat
+│   └── linux_log.py / windows_log.py
 ├── micropython/
 ├── tools/
 ├── projects/
@@ -264,7 +269,7 @@ SDKs, toolchains, build caches, and generated firmware packages are excluded fro
 | A/B Firmware OTA | A-to-B upload initially validated; rollback unverified |
 | Windows Setup, Build and Flash | Preliminary validation completed |
 | Windows File Manager | Preliminary validation completed |
-| LCD Display | Planned |
+| LCD Display | Waveshare ST7789V2, native LVGL service and Python API. [Wiring, examples and verification](doc/DISPLAY.md). Pending Hardware Verification. |
 | Motor Control | Planned |
 | Mobile Remote Control | Planned |
 

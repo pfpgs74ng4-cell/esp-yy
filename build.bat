@@ -1,7 +1,7 @@
 @echo off
 setlocal
 if /i "%YUANYUAN_LOGGING_SCRIPT%"=="%~nx0" goto :logged
-python.exe "%~dp0windows_log.py" "%~f0" %*
+python.exe "%~dp0scripts\windows_log.py" "%~f0" %*
 exit /b %ERRORLEVEL%
 :logged
 set "YUANYUAN_LOGGING_SCRIPT="
@@ -128,5 +128,5 @@ if errorlevel 1 (
     exit /b 1
 )
 echo Serial flashing resets OTA selection and migration can overwrite data; back up first.
-echo Flash with: flash.bat COM3 --confirm-ota-migration
+echo Flash with: cd flash_package then flash.bat COM3
 exit /b 0

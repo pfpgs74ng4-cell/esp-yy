@@ -2,7 +2,7 @@
 set -euo pipefail
 esp_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 if [[ "${YUANYUAN_LOGGING_SCRIPT:-}" != "$(basename -- "$0")" ]]; then
-    exec python3 "${esp_dir}/linux_log.py" "$0" "$@"
+    exec python3 "${esp_dir}/scripts/linux_log.py" "$0" "$@"
 fi
 export YUANYUAN_LOGGING_SCRIPT=""
 project_dir="${esp_dir}/projects/yuanyuan"
@@ -42,6 +42,6 @@ python "${esp_dir}/package_firmware.py" "${build_dir}"
 mkdir -p "${build_dir}"
 printf 'Linux build completed successfully.\n' > "${build_marker}"
 printf 'Serial flashing resets OTA selection and migration can overwrite data; back up first.\n'
-printf 'Flash with: %s/flash.sh /dev/ttyUSB0 --confirm-ota-migration\n' "${esp_dir}"
+printf 'Flash with: cd %s/flash_package && ./flash.sh /dev/ttyUSB0\n' "${esp_dir}"
 
 

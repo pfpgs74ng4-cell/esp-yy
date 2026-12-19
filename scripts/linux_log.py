@@ -13,8 +13,7 @@ def main():
         return 2
 
     script = Path(sys.argv[1]).resolve()
-    root = script.parent
-    logs = root / "logs"
+    logs = script.parent / "logs"
     logs.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     args = sys.argv[2:]

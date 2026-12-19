@@ -7,3 +7,6 @@ CONFIG_SPIRAM_MODE_OCT=y
 
 # Require PSRAM initialization to succeed instead of silently continuing without it.
 CONFIG_SPIRAM_IGNORE_NOTFOUND=n
+
+# LVGL component builds its sample sources unless explicitly disabled.
+CONFIG_LV_BUILD_EXAMPLES=n

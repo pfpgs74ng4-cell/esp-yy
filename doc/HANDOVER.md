@@ -122,7 +122,7 @@ The original factory `flash_package/` was preserved under
 ### Pending or Not Implemented
 
 - Flash/PSRAM qualification
-- LCD drivers
+- LCD color, orientation, DMA and lifecycle validation on hardware. See [Display integration](DISPLAY.md).
 - Motor control
 - Sensors
 - Mobile remote control
@@ -141,7 +141,7 @@ doc/RUNTIME_DESIGN.md
 manifest.json             Pinned dependencies
 setup.sh / setup.bat      Prepare SDK and toolchain
 build.sh / build.bat      Build firmware
-flash.sh / flash.bat      Flash target
+scripts/flash.sh / .bat   Flash + monitor scripts, copied into flash_package
 projects/yuanyuan/board/  External board configuration
 projects/yuanyuan/examples/
 micropython/              Upstream MicroPython checkout
@@ -160,7 +160,8 @@ Generated SDK/toolchain/build directories and firmware packages are excluded fro
 ```bash
 ./setup.sh
 ./build.sh
-./flash.sh /dev/ttyUSB0 --confirm-ota-migration
+cd flash_package
+./flash.sh /dev/ttyUSB0
 ```
 
 Clean build:
@@ -176,12 +177,11 @@ Activate ESP-IDF for extra commands:
 source ./env.sh
 ```
 
-`build.sh` produces `flash_package/` and `ota_package/`. For flashing on a
-different Linux machine, copy the complete flash directory and run
-`./flash.sh <serial-port> --confirm-ota-migration` inside it. The
-flashing machine needs Python 3 with `esptool`, minicom, and serial-port access,
-not the full ESP-IDF toolchain. Flash logs are written beside the invoked script;
-serial logs are under the repository root or copied package's `logs/`.
+`build.sh` produces `flash_package/` and `ota_package/`. Flashing always runs
+from inside `flash_package/`: on another Linux machine, copy that whole
+directory and run `./flash.sh <serial-port>` inside it. The flashing machine
+needs Python 3 with `esptool`, minicom, and serial-port access, not the full
+ESP-IDF toolchain. Flash and serial logs are written to `flash_package/logs/`.
 Minicom uses 115200 baud and exits with `Ctrl-A`, then `X`.
 
 The USB serial port number may change on reconnect; prefer `/dev/serial/by-id/`
@@ -192,7 +192,8 @@ when available. Do not assume a server's port 8080 is the board's file service.
 ```bat
 setup.bat
 build.bat
-flash.bat COM3 --confirm-ota-migration
+cd flash_package
+flash.bat COM3
 ```
 
 Windows and Linux use separate new build caches (`build-yuanyuan-windows-unified/`
@@ -236,11 +237,12 @@ partition migration nor the flash script migrates or restores its files.
    call "esp-idf-v5.5.2\export.bat"
    python -m esptool --chip esp32s3 --port COM3 --after no_reset erase_region 0x620000 0x19e0000
    ```
-3. On Linux, copy the complete `flash_package/` if flashing elsewhere, then
-   run `./flash.sh <port> --confirm-ota-migration` inside it. On Windows, run
-   `flash.bat COM3 --confirm-ota-migration` in the repository or copied
-   package. The confirmation flag is mandatory for either flash command;
-   neither backs up or erases VFS. Serial flashing resets OTA selection data.
+3. Run the flash script from inside `flash_package/` (copy the complete
+   directory first if flashing elsewhere): `./flash.sh <port>` on Linux or
+   `flash.bat COM3` on Windows. Build output stays in the repository's `logs/`;
+   flash and serial logs go to `flash_package/logs/`. Neither flash command
+   backs up or erases VFS; the backup and erase in the steps above remain the
+   operator's responsibility. Serial flashing resets OTA selection data.
 4. Restore the files and Wi-Fi configuration as appropriate. Confirm boot and
    network operation before attempting an OTA update.
 
@@ -341,7 +343,7 @@ Before claiming success:
 
 ### P1
 
-- LCD display
+- Qualify the LCD display service and measure runtime memory on the target.
 - Motor control
 - Sensor integration
 - Hardware resource ownership

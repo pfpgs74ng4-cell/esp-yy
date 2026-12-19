@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "esp_app_desc.h"
+#include "components/yy_display/service.h"
 #include "driver/uart.h"
 #include "esp_chip_info.h"
 #include "esp_console.h"
@@ -330,6 +331,7 @@ void console_python_init(void) {
 }
 
 void console_python_deinit(void) {
+    yy_display_reset();
     xSemaphoreTake(state_mutex, portMAX_DELAY);
     python_state = PYTHON_STARTING;
     script_request_t request;
@@ -388,6 +390,7 @@ static void print_startup_info(void) {
 
 void board_startup(void) {
     boardctrl_startup();
+    yy_display_start();
     print_startup_info();
     script_queue = xQueueCreate(1, sizeof(script_request_t));
     state_mutex = xSemaphoreCreateMutex();

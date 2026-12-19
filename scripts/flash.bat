@@ -7,23 +7,20 @@ exit /b %ERRORLEVEL%
 set "YUANYUAN_LOGGING_SCRIPT="
 
 if "%~1"=="" goto :usage
-if not "%~3"=="" goto :usage
-if not "%~2"=="--confirm-ota-migration" (
-    echo ERROR: Serial flashing resets OTA selection; migration can overwrite data. Back up first and use --confirm-ota-migration. 1>&2
-    exit /b 2
-)
+if not "%~2"=="" goto :usage
+
 if defined MSYSTEM (
     echo ERROR: Run this script from Windows Command Prompt, not an MSYS shell. 1>&2
     exit /b 1
 )
 for %%I in ("%~dp0.") do set "SCRIPT_DIR=%%~fI"
-if exist "%SCRIPT_DIR%\flash_args" (
-    set "PACKAGE_DIR=%SCRIPT_DIR%"
-    for %%I in ("%SCRIPT_DIR%\..") do set "ESP_DIR=%%~fI"
-) else (
-    set "ESP_DIR=%SCRIPT_DIR%"
-    set "PACKAGE_DIR=%SCRIPT_DIR%\flash_package"
+rem This script is packaged into flash_package\ and only ever run from there.
+if not exist "%SCRIPT_DIR%\flash_args" (
+    echo ERROR: Run this script from inside a generated flash_package directory. 1>&2
+    exit /b 1
 )
+set "PACKAGE_DIR=%SCRIPT_DIR%"
+for %%I in ("%SCRIPT_DIR%\..") do set "ESP_DIR=%%~fI"
 if not exist "%PACKAGE_DIR%\firmware-package.complete" (
     echo ERROR: No unified A/B flash package found. Run build.bat or ./build.sh first. 1>&2
     exit /b 1
@@ -89,6 +86,6 @@ call "%~dp0serial-monitor.bat" "%~1"
 exit /b %ERRORLEVEL%
 
 :usage
-echo Usage: flash.bat COM3 --confirm-ota-migration 1>&2
+echo Usage: flash.bat COM8 1>&2
 exit /b 2
 

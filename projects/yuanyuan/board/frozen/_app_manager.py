@@ -8,6 +8,7 @@ _ACTIVE = ("STARTING", "RUNNING", "STOPPING")
 _lock = _thread.allocate_lock()
 _file_lock = None
 _apps = {}
+_app_threads = {}
 _next_id = 1
 
 
@@ -31,7 +32,23 @@ def _path(path):
     return path
 
 
+def _current_app():
+    return _app_threads.get(_thread.get_ident(), 0)
+
+
 def _run(app_id):
+    thread = _thread.get_ident()
+    _app_threads[thread] = app_id
+    try:
+        _run_owned(app_id)
+    finally:
+        _app_threads.pop(thread, None)
+        display = sys.modules.get("display")
+        if display is not None:
+            display._exit_app(app_id)
+
+
+def _run_owned(app_id):
     with _lock:
         app = _apps[app_id]
         path = app["path"]

@@ -54,7 +54,7 @@ def create_packages(build, staging):
     shutil.copy2(flash / "yuanyuan.bin", ota / "yuanyuan.bin")
     for name in ("flash.sh", "flash.bat", "serial-monitor.sh", "serial-monitor.bat",
                  "linux_log.py", "windows_log.py"):
-        shutil.copy2(ROOT / name, flash / name)
+        shutil.copy2(ROOT / "scripts" / name, flash / name)
     (flash / "firmware-package.complete").write_text("A/B firmware package\n")
 
 
