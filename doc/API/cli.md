@@ -7,7 +7,7 @@ service through a single-slot queue. The implementation is in
 `projects/yuanyuan/board/startup.c`.
 
 For the serial connection, monitor scripts, and flashing, see the
-[Quick Start](../README.md#quick-start). For how commands enter the Python
+[Quick Start](../../README.md#quick-start). For how commands enter the Python
 runtime, see [Runtime Design § ESP Console](../RUNTIME_DESIGN.md#esp-console).
 
 ## Command queue model
@@ -126,7 +126,7 @@ Reboot after a successful save to connect. For the file format and validation
 rules see [Python API § _wifi_config](python.md#_wifi_config).
 
 > Wi-Fi credentials are stored in plaintext. See the
-> [Security Notice](../README.md#security-notice).
+> [Security Notice](../../README.md#security-notice).
 
 ## Limits
 

@@ -54,7 +54,10 @@ cd flash_package
 flash.bat COM3
 ```
 
-Replace the serial port with the actual device port.
+Replace the serial port with the actual device port. Before rebuilding, leave
+`flash_package/` in any open terminal and close programs using the generated
+packages. If package cleanup fails, run `cd ..` from the package directory,
+close the remaining users of the package, and retry `build.bat` from the root.
 
 The setup scripts automatically download the required SDKs, initialize submodules, and install the development toolchain.
 
@@ -268,9 +271,9 @@ SDKs, toolchains, build caches, and generated firmware packages are excluded fro
 | Wi-Fi DHCP / Static IP | Verified |
 | HTTP File Service | Verified |
 | A/B Firmware OTA | A-to-B upload initially validated; rollback unverified |
-| Windows Setup, Build and Flash | Preliminary validation completed |
+| Windows Setup, Build and Flash | Earlier workflow initially validated; current unified workflow not yet verified on Windows |
 | Windows File Manager | Preliminary validation completed |
-| LCD Display | Waveshare ST7789V2, native LVGL service and Python API. [Wiring, examples and verification](doc/DISPLAY.md). Pending Hardware Verification. |
+| LCD Display | Waveshare ST7789V2, native LVGL service and Python API. [Display API and diagnostic examples](doc/API/display.md). Initial on-board verification reported; detailed display validation is tracked in the handover. |
 | Motor Control | Planned |
 | Mobile Remote Control | Planned |
 

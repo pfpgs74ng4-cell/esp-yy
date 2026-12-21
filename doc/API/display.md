@@ -5,9 +5,9 @@ It drives the 240 × 280 RGB565 ST7789V2 panel through a background LVGL worker.
 The frozen facade is `projects/yuanyuan/board/frozen/display.py`; the native
 queue module is `projects/yuanyuan/board/display_module.c`.
 
-This document covers the Python API only. For wiring, board pin assignment,
-LVGL dependency, build details, resource limits, ownership rules, and the
-hardware verification checklist, see [DISPLAY.md](../DISPLAY.md).
+For native panel configuration and the LVGL dependency, see the
+[`yy_display` component](../../projects/yuanyuan/board/components/yy_display).
+For on-device checks, see [Diagnostics and verification](#diagnostics-and-verification).
 
 > Only `sync()` waits for the display worker. All other calls enqueue commands
 > and return immediately.
@@ -176,8 +176,7 @@ Application ownership matters: a managed application's exit queues release of
 its objects. Keep the application running while its scene should remain
 visible. Child threads may use proxies passed by the owning application. New
 top-level objects made by unmanaged threads belong to the shared runtime and
-require explicit deletion or a soft reset. See
-[DISPLAY.md § Ownership and memory](../DISPLAY.md#ownership-and-memory).
+require explicit deletion or a soft reset.
 
 ## Extended graphics and style
 
@@ -263,6 +262,6 @@ object and animation counts after both exit.
 
 ## See also
 
-- [DISPLAY.md](../DISPLAY.md) — wiring, build, resource limits, ownership, hardware verification
+- [Native display component](../../projects/yuanyuan/board/components/yy_display) — panel configuration and LVGL dependency
 - [Python API](python.md) — `_app_manager`, `_wifi_config`, and OTA modules
 - [Web API](web.md) — HTTP file service and OTA endpoints

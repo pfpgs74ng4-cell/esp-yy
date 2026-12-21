@@ -7,7 +7,7 @@ page, and OTA status/upload endpoints. The implementation is
 
 > **Security:** The service has no authentication, no authorization, and no
 > TLS. Use it only on a trusted, isolated network. See
-> [Security Notice](../README.md#security-notice).
+> [Security Notice](../../README.md#security-notice).
 
 ## Base URL
 

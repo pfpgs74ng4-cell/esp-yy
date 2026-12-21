@@ -83,21 +83,17 @@ These are initial functional tests, not reliability or memory qualification.
 On 2026-12-18, the Linux OTA package and new partition table were flashed on
 the debug target. Before migration, all 32 MiB were backed up and verified
 against the device; the original LittleFS files were copied into a new VFS
-image and verified before writing. The full backup is private on the debug
-server at `~/yuanyuan-ota-test-20261218-0qhBkS/flash-backup.bin`; it may
-contain credentials and must be protected.
+image and verified before writing. Full-flash backups may contain credentials
+and device data; keep them private.
 
-The earlier URL-based firmware booted, the file service started, and the console reported
-`MicroPython: ready`. Its original Wi-Fi configuration timed out; after the
-user provided a new network, DHCP assigned `192.168.1.102`. The debug server
-could not reach that subnet, and NTP synchronization timed out.
+The earlier URL-based firmware booted, started the file service, and reached
+`MicroPython: ready`. After a network configuration change the target received
+a DHCP lease; the debug server could not reach that subnet, and NTP timed out.
 
-The browser-upload firmware was subsequently flashed on 2026-12-18; flash
-hashes verified and the target booted with Wi-Fi `192.168.1.102`, file service
-listening and `MicroPython: ready`. Before reflashing, a fresh full-flash
-backup was verified and stored privately at
-`~/yuanyuan-upload-test-20261218-jrnloW/flash-backup-current.bin` on the debug
-server. It contains device data and must be protected.
+The browser-upload firmware was subsequently flashed on 2026-12-18 and the
+flash hashes verified. The target booted, connected to Wi-Fi, started the file
+service and reached `MicroPython: ready`. A fresh full-flash backup was verified
+before reflashing.
 
 The user uploaded the supplied OTA BIN on 2026-12-18. The device selected
 `ota_1` (B), confirmed it as `VALID`, and restarted with Wi-Fi and runtime
@@ -122,7 +118,7 @@ The original factory `flash_package/` was preserved under
 ### Pending or Not Implemented
 
 - Flash/PSRAM qualification
-- LCD color, orientation, DMA and lifecycle validation on hardware. See [Display integration](DISPLAY.md).
+- Initial on-board LCD verification was reported. Record the tested hardware and firmware revision and verify color, orientation, DMA and lifecycle behavior separately. See [Display API and diagnostics](API/display.md#diagnostics-and-verification).
 - Motor control
 - Sensors
 - Mobile remote control
