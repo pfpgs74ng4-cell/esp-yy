@@ -151,15 +151,23 @@ The thread stack is not a per-application memory quota. All applications affect 
 
 ## Hardware Resources
 
-The runtime does not enforce peripheral ownership. A physical resource should be owned by one application or arbitrated through shared synchronization.
+The runtime does not generally enforce peripheral ownership. For the built-in
+LCD, Python applications use the `display` API rather than driving SPI directly:
 
 ```text
-Display app -> SPI / LCD
-Motor app   -> PWM / GPIO
-Sensor app  -> I2C
+Python display -> native _display queue -> yy_display (LVGL worker) -> SPI / LCD
 ```
 
-Future native drivers must define initialization, transaction, and cleanup rules.
+The native FreeRTOS worker owns LVGL and the panel service. It has an
+8-entry queue, admits up to 128 commands per batch, and manages up to 96 object
+slots. The application manager requests release of an exiting app's display
+objects. `display.sync()` waits for admitted commands to be processed, not for
+animations or the final DMA transfer. This is display resource management,
+not general hardware isolation or a security sandbox.
+
+See the [Display API](API/display.md) for diagnostics. Initial on-board
+verification was reported; concurrent use, DMA and soft-reset cleanup still
+need separate target validation. Motor and sensor services remain future work.
 
 ## File System
 

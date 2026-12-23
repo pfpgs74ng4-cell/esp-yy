@@ -2,7 +2,7 @@
 
 This document describes the MicroPython-facing modules on the device. The
 runtime freezes several modules into the firmware from
-`projects/yuanyuan/board/frozen/`; two native modules are registered in C.
+`projects/yuanyuan/board/frozen/`; three Yuanyuan native modules are registered in C.
 Applications run inside one shared MicroPython VM and are not isolated from
 each other. See [Runtime Design](../RUNTIME_DESIGN.md) for the execution model.
 
@@ -18,6 +18,8 @@ each other. See [Runtime Design](../RUNTIME_DESIGN.md) for the execution model.
 | `_wifi_config` | frozen Python | Save and apply Wi-Fi configuration |
 | `_yuanyuan` | native C | Console command queue and Wi-Fi save completion |
 | `_yuanyuan_ota` | native C | Firmware OTA write, status, and confirmation |
+| `display` | frozen Python | Queued graphics, screens and animations; see [Display API](display.md) |
+| `_display` | native C | Internal queue, status and resource bindings used by `display` |
 
 Frozen modules are part of the firmware and available to every application via
 `import`. They are not ordinary files on the device and cannot be edited over
